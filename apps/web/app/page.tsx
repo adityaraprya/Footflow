@@ -6,6 +6,9 @@ type User = { id: string; email: string; full_name: string; role: "admin" | "buy
 type Product = { id: string; sku: string; name: string; category: string; description?: string | null; is_custom: boolean };
 type OrderItem = { id: string; description: string; quantity_pairs: number; size_breakdown: Record<string, number>; colour?: string | null };
 type Order = { id: string; order_number: string; buyer_id: string; status: string; requested_delivery_date?: string | null; committed_delivery_date?: string | null; created_at: string; items: OrderItem[] };
+type Pair = { id: string; pair_code: string; size: string; status: string; created_at: string };
+type PairTimeline = { pair_code: string; size: string; status: string; events: { id: string; stage: string; event_type: string; result?: string | null; occurred_at: string }[] };
+const STAGES = ["material_preparation", "cutting", "skiving", "stitching", "lasting", "sole_attaching", "finishing", "quality_control", "packing", "dispatch"];
 type Notice = { kind: "success" | "error"; text: string };
 
 const API = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
@@ -18,7 +21,15 @@ export default function Home() {
   const [password, setPassword] = useState("");
   const [orders, setOrders] = useState<Order[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
-  const [tab, setTab] = useState<"overview" | "orders" | "catalogue">("overview");
+  const [tab, setTab] = useState<"overview" | "orders" | "catalogue" | "production">("overview");
+  const [productionOrderId, setProductionOrderId] = useState("");
+  const [pairs, setPairs] = useState<Pair[]>([]);
+  const [selectedPairs, setSelectedPairs] = useState<string[]>([]);
+  const [stage, setStage] = useState("cutting");
+  const [eventType, setEventType] = useState("stage_update");
+  const [pairCodeInput, setPairCodeInput] = useState("");
+  const [timeline, setTimeline] = useState<PairTimeline | null>(null);
+  const [batchNotes, setBatchNotes] = useState("");
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [description, setDescription] = useState("");
@@ -100,6 +111,58 @@ export default function Home() {
     finally { setLoading(false); }
   }
 
+
+  async function loadPairs(orderId: string) {
+    setProductionOrderId(orderId); setSelectedPairs([]); setTimeline(null);
+    const result = await request(`/production/orders/${orderId}/pairs`);
+    setPairs(result);
+  }
+
+  async function generatePairs(order: Order) {
+    setLoading(true); setNotice(null);
+    try {
+      const result = await request(`/production/orders/${order.id}/generate-pairs`, { method: "POST" });
+      setPairs(result); setProductionOrderId(order.id); setSelectedPairs([]);
+      setNotice({ kind: "success", text: `${result.length} pair records ready for ${order.order_number}.` });
+      await refresh();
+    } catch (error) { setNotice({ kind: "error", text: error instanceof Error ? error.message : "Pair generation failed" }); }
+    finally { setLoading(false); }
+  }
+
+  async function lookupPair(code: string) {
+    const clean = code.trim().toUpperCase();
+    if (!clean) return;
+    try {
+      const result = await request(`/production/pairs/${encodeURIComponent(clean)}`);
+      setTimeline(result); setPairCodeInput(clean);
+    } catch (error) { setNotice({ kind: "error", text: error instanceof Error ? error.message : "Pair not found" }); setTimeline(null); }
+  }
+
+  async function recordPairEvent() {
+    if (!pairCodeInput.trim()) return;
+    setLoading(true);
+    try {
+      await request(`/production/pairs/${encodeURIComponent(pairCodeInput.trim())}/events`, {
+        method: "POST", body: JSON.stringify({ stage, event_type: eventType }),
+      });
+      await lookupPair(pairCodeInput);
+      if (productionOrderId) await loadPairs(productionOrderId);
+      setNotice({ kind: "success", text: "Production event recorded." });
+    } catch (error) { setNotice({ kind: "error", text: error instanceof Error ? error.message : "Could not record event" }); }
+    finally { setLoading(false); }
+  }
+
+  async function recordBatch() {
+    if (!selectedPairs.length) return;
+    setLoading(true);
+    try {
+      const result = await request("/production/batches", { method: "POST", body: JSON.stringify({ stage, pair_ids: selectedPairs, notes: batchNotes || null }) });
+      setNotice({ kind: "success", text: `Batch ${result.batch_code} recorded for ${result.pair_count} pairs.` });
+      setBatchNotes(""); if (productionOrderId) await loadPairs(productionOrderId);
+    } catch (error) { setNotice({ kind: "error", text: error instanceof Error ? error.message : "Batch update failed" }); }
+    finally { setLoading(false); }
+  }
+
   async function review(order: Order, status: "approved" | "rejected") {
     const date = status === "approved" ? window.prompt("Enter factory committed delivery date (YYYY-MM-DD):") : null;
     if (status === "approved" && !date) return;
@@ -146,7 +209,7 @@ export default function Home() {
         </section>
         {notice && <div role="status" className={`rounded-lg p-3 text-sm ${notice.kind === "error" ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>{notice.text}</div>}
         <nav className="flex gap-2 border-b border-slate-200">
-          {(["overview", "orders", "catalogue"] as const).map((item) => <button key={item} onClick={() => setTab(item)} className={`border-b-2 px-4 py-3 text-sm font-medium capitalize ${tab === item ? "border-slate-900 text-slate-900" : "border-transparent text-slate-500"}`}>{item}</button>)}
+          {(["overview", "orders", "catalogue", ...(user.role !== "buyer" ? ["production" as const] : [])] as const).map((item) => <button key={item} onClick={() => setTab(item)} className={`border-b-2 px-4 py-3 text-sm font-medium capitalize ${tab === item ? "border-slate-900 text-slate-900" : "border-transparent text-slate-500"}`}>{item}</button>)}
         </nav>
         {tab === "overview" && <>
           <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -156,6 +219,30 @@ export default function Home() {
           {user.role === "buyer" && <OrderForm description={description} setDescription={setDescription} quantity={quantity} setQuantity={setQuantity} sizes={sizes} setSizes={setSizes} requestedDate={requestedDate} setRequestedDate={setRequestedDate} submitOrder={submitOrder} loading={loading} />}
         </>}
         {tab === "orders" && <section className="rounded-xl border border-slate-200 bg-white p-6"><h2 className="font-semibold">Order management</h2><p className="mt-1 text-sm text-slate-500">Orders visible to your account.</p><OrderTable orders={orders} /><div className="mt-4 space-y-2">{user.role !== "buyer" && orders.filter((o) => ["submitted", "under_review"].includes(o.status)).map((order) => <div key={order.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-50 p-3"><span className="text-sm font-medium">{order.order_number} · {order.items.reduce((n, i) => n + i.quantity_pairs, 0)} pairs</span><div className="flex gap-2"><button onClick={() => review(order, "approved")} disabled={loading} className="rounded-md bg-emerald-700 px-3 py-2 text-xs font-semibold text-white">Approve</button><button onClick={() => review(order, "rejected")} disabled={loading} className="rounded-md border border-red-200 px-3 py-2 text-xs font-semibold text-red-700">Reject</button></div></div>)}</div></section>}
+
+        {tab === "production" && user.role !== "buyer" && <section className="space-y-5">
+          <article className="rounded-xl border border-slate-200 bg-white p-6">
+            <h2 className="font-semibold">Factory production queue</h2>
+            <p className="mt-1 text-sm text-slate-500">Generate pair records for approved orders, then manage pair and batch operations.</p>
+            <div className="mt-4 space-y-3">{orders.filter((order) => ["approved", "in_production"].includes(order.status)).map((order) => <div key={order.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 p-4"><div><p className="font-semibold">{order.order_number}</p><p className="text-xs text-slate-500">{order.items.reduce((n, item) => n + item.quantity_pairs, 0)} pairs · committed {moneyDate(order.committed_delivery_date)}</p></div><div className="flex gap-2"><button onClick={() => generatePairs(order)} disabled={loading} className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white">Generate / refresh pairs</button><button onClick={() => loadPairs(order.id).catch((e) => setNotice({ kind: "error", text: e.message }))} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold">Open pairs</button></div></div>)}{orders.filter((order) => ["approved", "in_production"].includes(order.status)).length === 0 && <p className="py-6 text-center text-sm text-slate-500">No approved orders in the production queue.</p>}</div>
+          </article>
+          <article className="rounded-xl border border-slate-200 bg-white p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">Pair workbench</h2><p className="mt-1 text-sm text-slate-500">{productionOrderId ? "Selected order pairs" : "Choose an order above to load pairs."}</p></div><span className="text-xs text-slate-500">{pairs.length} pairs loaded</span></div>
+            {pairs.length > 0 && <>
+              <div className="mt-4 flex flex-wrap items-center gap-3"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={selectedPairs.length === pairs.length && pairs.length > 0} onChange={(e) => setSelectedPairs(e.target.checked ? pairs.map((pair) => pair.id) : [])} /> Select all</label><span className="text-xs text-slate-500">{selectedPairs.length} selected</span></div>
+              <div className="mt-3 max-h-80 overflow-auto rounded-lg border border-slate-200"><table className="w-full text-left text-sm"><thead className="sticky top-0 bg-slate-50 text-xs text-slate-500"><tr><th className="p-3">Select</th><th>Pair code</th><th>Size</th><th>Status</th><th>Timeline</th></tr></thead><tbody>{pairs.map((pair) => <tr key={pair.id} className="border-t border-slate-100"><td className="p-3"><input type="checkbox" checked={selectedPairs.includes(pair.id)} onChange={(e) => setSelectedPairs((current) => e.target.checked ? [...current, pair.id] : current.filter((id) => id !== pair.id))} /></td><td className="font-mono text-xs">{pair.pair_code}</td><td>{pair.size}</td><td className="capitalize">{pair.status.replaceAll("_", " ")}</td><td><button onClick={() => lookupPair(pair.pair_code)} className="text-xs font-semibold text-blue-700">Open</button></td></tr>)}</tbody></table></div>
+              <div className="mt-5 grid gap-3 md:grid-cols-[1fr_1fr_auto]"><label className="text-sm font-medium">Production stage<select value={stage} onChange={(e) => setStage(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2">{STAGES.map((s) => <option key={s} value={s}>{s.replaceAll("_", " ")}</option>)}</select></label><label className="text-sm font-medium">Batch note<input value={batchNotes} onChange={(e) => setBatchNotes(e.target.value)} placeholder="Optional batch note" className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 font-normal" /></label><button onClick={recordBatch} disabled={loading || selectedPairs.length === 0} className="self-end rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-40">Record batch</button></div>
+            </>}
+          </article>
+          <article className="rounded-xl border border-slate-200 bg-white p-6">
+            <h2 className="font-semibold">QR / pair scan station</h2><p className="mt-1 text-sm text-slate-500">Scan a pair QR code with a USB/Bluetooth scanner, or type the printed pair code.</p>
+            <form onSubmit={(e) => { e.preventDefault(); lookupPair(pairCodeInput); }} className="mt-4 flex flex-wrap gap-2"><input autoComplete="off" value={pairCodeInput} onChange={(e) => setPairCodeInput(e.target.value)} placeholder="FFP-XXXXXXXXXXXX" className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2.5 font-mono text-sm" /><button className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold">Find pair</button></form>
+            {timeline && <div className="mt-5 rounded-lg bg-slate-50 p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-mono font-semibold">{timeline.pair_code}</p><p className="text-xs text-slate-500">Size {timeline.size} · {timeline.status.replaceAll("_", " ")}</p></div><span className="text-xs text-slate-500">{timeline.events.length} events</span></div>
+              <div className="mt-4 space-y-2">{timeline.events.map((event) => <div key={event.id} className="flex justify-between gap-3 border-l-2 border-slate-300 py-1 pl-3 text-sm"><span className="capitalize">{event.stage.replaceAll("_", " ")} · {event.event_type.replaceAll("_", " ")}</span><time className="text-xs text-slate-400">{new Date(event.occurred_at).toLocaleString()}</time></div>)}</div>
+              <div className="mt-5 grid gap-3 md:grid-cols-[1fr_1fr_auto]"><label className="text-sm font-medium">Stage<select value={stage} onChange={(e) => setStage(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2">{STAGES.map((s) => <option key={s} value={s}>{s.replaceAll("_", " ")}</option>)}</select></label><label className="text-sm font-medium">Event<select value={eventType} onChange={(e) => setEventType(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2">{["stage_update", "quality_hold", "quality_pass", "rework", "packed", "dispatched"].map((e) => <option key={e} value={e}>{e.replaceAll("_", " ")}</option>)}</select></label><button onClick={recordPairEvent} disabled={loading} className="self-end rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white">Record event</button></div>
+            </div>}
+          </article>
+        </section>}
         {tab === "catalogue" && <section className="rounded-xl border border-slate-200 bg-white p-6"><h2 className="font-semibold">Product catalogue</h2><p className="mt-1 text-sm text-slate-500">Active factory products available for order planning.</p><div className="mt-5 grid gap-3 md:grid-cols-2">{products.map((product) => <article key={product.id} className="rounded-lg border border-slate-200 p-4"><div className="flex justify-between gap-3"><h3 className="font-semibold">{product.name}</h3><span className="text-xs text-slate-500">{product.sku}</span></div><p className="mt-1 text-sm text-slate-500">{product.category}{product.is_custom ? " · Customizable" : ""}</p>{product.description && <p className="mt-2 text-sm text-slate-600">{product.description}</p>}</article>)}{products.length === 0 && <p className="text-sm text-slate-500">No active products have been added yet.</p>}</div></section>}
         <footer className="pb-6 text-xs text-slate-400">Footflow · Factory operations workspace · Data is loaded from the connected API.</footer>
       </div>
