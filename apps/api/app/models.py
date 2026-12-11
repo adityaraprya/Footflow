@@ -277,3 +277,52 @@ class WorkstationSchedule(Base):
     status: Mapped[str] = mapped_column(String(20), default="scheduled", nullable=False)
     created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class QualityChecklistItem(Base):
+    __tablename__ = "quality_checklist_items"
+    __table_args__ = (UniqueConstraint("product_id", "code", name="uq_quality_check_product_code"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    product_id: Mapped[str] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"), nullable=False, index=True)
+    code: Mapped[str] = mapped_column(String(60), nullable=False)
+    label: Mapped[str] = mapped_column(String(180), nullable=False)
+    instructions: Mapped[str | None] = mapped_column(Text)
+    is_required: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class QualityInspection(Base):
+    __tablename__ = "quality_inspections"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    pair_id: Mapped[str] = mapped_column(ForeignKey("pair_units.id"), nullable=False, index=True)
+    inspector_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    outcome: Mapped[str] = mapped_column(String(20), nullable=False)
+    notes: Mapped[str | None] = mapped_column(Text)
+    inspected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class QualityInspectionResult(Base):
+    __tablename__ = "quality_inspection_results"
+    __table_args__ = (UniqueConstraint("inspection_id", "checklist_item_id", name="uq_quality_result_item"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    inspection_id: Mapped[str] = mapped_column(ForeignKey("quality_inspections.id", ondelete="CASCADE"), nullable=False, index=True)
+    checklist_item_id: Mapped[str] = mapped_column(ForeignKey("quality_checklist_items.id"), nullable=False)
+    result: Mapped[str] = mapped_column(String(20), nullable=False)
+    notes: Mapped[str | None] = mapped_column(Text)
+
+
+class PairDefect(Base):
+    __tablename__ = "pair_defects"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    pair_id: Mapped[str] = mapped_column(ForeignKey("pair_units.id"), nullable=False, index=True)
+    inspection_id: Mapped[str] = mapped_column(ForeignKey("quality_inspections.id"), nullable=False, index=True)
+    defect_code: Mapped[str] = mapped_column(String(60), nullable=False)
+    category: Mapped[str] = mapped_column(String(40), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    severity: Mapped[str] = mapped_column(String(20), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), default="open", nullable=False)
+    resolution_notes: Mapped[str | None] = mapped_column(Text)
+    resolved_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
