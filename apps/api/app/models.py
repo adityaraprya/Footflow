@@ -1,7 +1,7 @@
 from datetime import datetime
 from enum import Enum
 from uuid import uuid4
-from sqlalchemy import Boolean, DateTime, Enum as SAEnum, ForeignKey, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy import Boolean, DateTime, Enum as SAEnum, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 class Base(DeclarativeBase):
@@ -137,3 +137,59 @@ class ProductionBatchPair(Base):
     batch_id: Mapped[str] = mapped_column(ForeignKey("production_batches.id", ondelete="CASCADE"), nullable=False, index=True)
     pair_id: Mapped[str] = mapped_column(ForeignKey("pair_units.id", ondelete="CASCADE"), nullable=False, index=True)
     batch: Mapped[ProductionBatch] = relationship(back_populates="pair_links")
+
+
+class Material(Base):
+    __tablename__ = "materials"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    sku: Mapped[str] = mapped_column(String(80), unique=True, index=True, nullable=False)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    category: Mapped[str] = mapped_column(String(30), nullable=False)
+    unit: Mapped[str] = mapped_column(String(20), nullable=False)
+    leather_type: Mapped[str | None] = mapped_column(String(100))
+    colour: Mapped[str | None] = mapped_column(String(80))
+    grade: Mapped[str | None] = mapped_column(String(40))
+    reorder_level: Mapped[float] = mapped_column(Numeric(14, 3), default=0, nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Supplier(Base):
+    __tablename__ = "suppliers"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    name: Mapped[str] = mapped_column(String(200), nullable=False, index=True)
+    contact_name: Mapped[str | None] = mapped_column(String(160))
+    email: Mapped[str | None] = mapped_column(String(254))
+    phone: Mapped[str | None] = mapped_column(String(30))
+    address: Mapped[str | None] = mapped_column(Text)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class StockMovement(Base):
+    __tablename__ = "stock_movements"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    material_id: Mapped[str] = mapped_column(ForeignKey("materials.id"), nullable=False, index=True)
+    movement_type: Mapped[str] = mapped_column(String(20), nullable=False)
+    quantity_delta: Mapped[float] = mapped_column(Numeric(14, 3), nullable=False)
+    unit_cost: Mapped[float | None] = mapped_column(Numeric(14, 4))
+    supplier_id: Mapped[str | None] = mapped_column(ForeignKey("suppliers.id"))
+    order_id: Mapped[str | None] = mapped_column(ForeignKey("orders.id"), index=True)
+    reference: Mapped[str | None] = mapped_column(String(120))
+    notes: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class MaterialReservation(Base):
+    __tablename__ = "material_reservations"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    material_id: Mapped[str] = mapped_column(ForeignKey("materials.id"), nullable=False, index=True)
+    order_id: Mapped[str] = mapped_column(ForeignKey("orders.id"), nullable=False, index=True)
+    quantity: Mapped[float] = mapped_column(Numeric(14, 3), nullable=False)
+    issued_quantity: Mapped[float] = mapped_column(Numeric(14, 3), default=0, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), default="active", nullable=False)
+    notes: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
