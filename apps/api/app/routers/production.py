@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.db import get_db
+from app.audit import record_audit
 from app.dependencies import require_roles
 from app.models import (
     Buyer, Order, OrderItem, OrderStatus, PairStatus, PairUnit,
@@ -234,9 +235,20 @@ def record_pair_event(pair_code: str, payload: PairEventCreate, db: Session = De
     pair = _pair_for_user(db, pair_code, user, lock=True)
     if payload.event_type == "stage_update":
         _validate_stage_progression(db, pair, payload.stage)
+    previous_status = pair.status.value
     _apply_status(pair, payload.event_type)
     event = ProductionEvent(pair_id=pair.id, stage=payload.stage, event_type=payload.event_type, result=payload.result, notes=payload.notes, recorded_by=user.id)
     db.add(event)
+    db.flush()
+    order_item = db.get(OrderItem, pair.order_item_id)
+    order = db.get(Order, order_item.order_id)
+    record_audit(
+        db, action=f"production.{payload.event_type}.recorded",
+        entity_type="production_event", entity_id=event.id,
+        actor_id=user.id, order_id=order.id, pair_id=pair.id,
+        before={"pair_status": previous_status},
+        after={"pair_status": pair.status.value, "stage": payload.stage, "event_type": payload.event_type, "result": payload.result, "notes": payload.notes},
+    )
     db.commit()
     db.refresh(event)
     return event
@@ -261,7 +273,16 @@ def record_batch(payload: BatchCreate, db: Session = Depends(get_db), user: User
             _validate_stage_progression(db, pair, payload.stage)
         _apply_status(pair, payload.event_type)
         db.add(ProductionBatchPair(batch_id=batch.id, pair_id=pair.id))
-        db.add(ProductionEvent(pair_id=pair.id, batch_id=batch.id, stage=payload.stage, event_type=payload.event_type, notes=payload.notes, recorded_by=user.id))
+        event = ProductionEvent(pair_id=pair.id, batch_id=batch.id, stage=payload.stage, event_type=payload.event_type, notes=payload.notes, recorded_by=user.id)
+        db.add(event)
+        db.flush()
+        order_item = db.get(OrderItem, pair.order_item_id)
+        record_audit(
+            db, action=f"production.batch_{payload.event_type}.recorded",
+            entity_type="production_event", entity_id=event.id,
+            actor_id=user.id, order_id=order.id, pair_id=pair.id,
+            after={"batch_id": batch.id, "batch_code": batch.batch_code, "stage": payload.stage, "event_type": payload.event_type, "pair_status": pair.status.value, "notes": payload.notes},
+        )
     db.commit()
     db.refresh(batch)
     return BatchResponse(id=batch.id, batch_code=batch.batch_code, stage=batch.stage, status=batch.status, pair_count=len(pairs), occurred_at=batch.occurred_at)
