@@ -208,3 +208,8 @@ Revenue and gross margin remain unavailable until every order item has a selling
 ## Automated validation and operational limits
 
 GitHub Actions runs the API tests on SQLite and checks the web application with ESLint and a Next.js production build. These checks do not replace running Alembic against PostgreSQL, testing PostgreSQL locking/concurrency, or browser-based end-to-end and deployment validation. Apply schema changes with `alembic upgrade head` after configuring the target database URL.
+
+
+## PostgreSQL migration CI
+
+The `postgres-migrations` GitHub Actions job starts PostgreSQL 16, verifies the Alembic graph has one head, and runs `alembic upgrade head` against an empty CI database. The migration graph merge is `0010_merge_heads`, joining the production-batch branch with the inventory/procurement/costing branch. Run `alembic heads` locally to inspect the graph and `alembic upgrade head` after setting `DATABASE_URL` to the target PostgreSQL database.
