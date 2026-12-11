@@ -58,11 +58,16 @@ export default function InventoryPanel({ token }: { token: string }) {
 
   useEffect(() => { refresh().catch((e) => setError(e.message)); }, [refresh]);
 
-  async function submit(event: FormEvent, action: () => Promise<void>) {
-    event.preventDefault(); setBusy(true); setError(""); setMessage("");
+  async function runAction(action: () => Promise<void>) {
+    setBusy(true); setError(""); setMessage("");
     try { await action(); await refresh(); }
     catch (e) { setError(e instanceof Error ? e.message : "Request failed"); }
     finally { setBusy(false); }
+  }
+
+  async function submit(event: FormEvent, action: () => Promise<void>) {
+    event.preventDefault();
+    await runAction(action);
   }
 
   return <section className="space-y-5">
@@ -110,7 +115,7 @@ export default function InventoryPanel({ token }: { token: string }) {
         <label className="text-sm">Quantity<input required type="number" min="0.001" step="0.001" value={reserveQuantity} onChange={e => setReserveQuantity(e.target.value)} className={field} /></label>
         <button disabled={busy || !materials.length} className="rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">Reserve stock</button>
       </form></article>
-      <article className="rounded-xl border border-slate-200 bg-white p-5"><h3 className="font-semibold">Reservations & material issue</h3><div className="mt-3 space-y-3">{reservations.map(r => { const material = materials.find(m => m.id === r.material_id); const remaining = r.quantity - r.issued_quantity; return <div key={r.id} className="rounded-lg border border-slate-200 p-3"><div className="flex flex-wrap justify-between gap-2"><span className="text-sm font-semibold">{material?.sku || "Material"} · {r.status}</span><span className="text-xs text-slate-500">{r.issued_quantity} / {r.quantity} issued</span></div><p className="mt-1 break-all text-xs text-slate-400">Order {r.order_id}</p>{r.status === "active" && <div className="mt-2 flex flex-wrap gap-2"><input type="number" min="0.001" max={remaining} step="0.001" value={issueAmounts[r.id] || ""} onChange={e => setIssueAmounts(v => ({ ...v, [r.id]: e.target.value }))} placeholder={`Issue up to ${remaining}`} className="min-w-0 flex-1 rounded-md border border-slate-300 px-2 py-1.5 text-sm" /><button disabled={busy || !issueAmounts[r.id]} onClick={() => submit({ preventDefault() {} } as FormEvent, async () => { await call("/issues", "POST", { reservation_id: r.id, quantity: Number(issueAmounts[r.id]) }); setIssueAmounts(v => ({ ...v, [r.id]: "" })); setMessage("Material issue recorded."); })} className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white">Issue</button><button disabled={busy} onClick={() => submit({ preventDefault() {} } as FormEvent, async () => { await call(`/reservations/${r.id}/release`, "POST"); setMessage("Reservation released."); })} className="rounded-md border border-slate-300 px-3 py-1.5 text-xs">Release</button></div>}</div>; })}{!reservations.length && <p className="py-5 text-sm text-slate-500">No reservations recorded.</p>}</div></article>
+      <article className="rounded-xl border border-slate-200 bg-white p-5"><h3 className="font-semibold">Reservations & material issue</h3><div className="mt-3 space-y-3">{reservations.map(r => { const material = materials.find(m => m.id === r.material_id); const remaining = r.quantity - r.issued_quantity; return <div key={r.id} className="rounded-lg border border-slate-200 p-3"><div className="flex flex-wrap justify-between gap-2"><span className="text-sm font-semibold">{material?.sku || "Material"} · {r.status}</span><span className="text-xs text-slate-500">{r.issued_quantity} / {r.quantity} issued</span></div><p className="mt-1 break-all text-xs text-slate-400">Order {r.order_id}</p>{r.status === "active" && <div className="mt-2 flex flex-wrap gap-2"><input type="number" min="0.001" max={remaining} step="0.001" value={issueAmounts[r.id] || ""} onChange={e => setIssueAmounts(v => ({ ...v, [r.id]: e.target.value }))} placeholder={`Issue up to ${remaining}`} className="min-w-0 flex-1 rounded-md border border-slate-300 px-2 py-1.5 text-sm" /><button disabled={busy || !issueAmounts[r.id]} onClick={() => runAction(async () => { await call("/issues", "POST", { reservation_id: r.id, quantity: Number(issueAmounts[r.id]) }); setIssueAmounts(v => ({ ...v, [r.id]: "" })); setMessage("Material issue recorded."); })} className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white">Issue</button><button disabled={busy} onClick={() => submit({ preventDefault() {} } as FormEvent, async () => { await call(`/reservations/${r.id}/release`, "POST"); setMessage("Reservation released."); })} className="rounded-md border border-slate-300 px-3 py-1.5 text-xs">Release</button></div>}</div>; })}{!reservations.length && <p className="py-5 text-sm text-slate-500">No reservations recorded.</p>}</div></article>
     </div>
   </section>;
 }
