@@ -119,6 +119,7 @@ class PairEventResponse(BaseModel):
 
 class BatchCreate(BaseModel):
     stage: str = Field(min_length=2, max_length=80)
+    event_type: str = Field(default="stage_update", pattern="^(stage_update|quality_hold|quality_pass|rework|packed|dispatched)$")
     pair_ids: list[str] = Field(min_length=1, max_length=1000)
     notes: str | None = Field(default=None, max_length=2000)
 
