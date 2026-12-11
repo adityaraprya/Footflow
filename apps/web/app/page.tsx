@@ -8,6 +8,7 @@ import QualityPanel from "./components/QualityPanel";
 import ShipmentPanel from "./components/ShipmentPanel";
 import ProcurementPanel from "./components/ProcurementPanel";
 import CostingPanel from "./components/CostingPanel";
+import FactoryDashboard from "./components/FactoryDashboard";
 
 type User = { id: string; email: string; full_name: string; role: "admin" | "buyer" | "factory_staff" };
 type Product = { id: string; sku: string; name: string; category: string; description?: string | null; is_custom: boolean };
@@ -232,6 +233,7 @@ export default function Home() {
           {(["overview", "orders", "catalogue", "shipments", ...(user.role !== "buyer" ? ["costing" as const] : []), ...(user.role !== "buyer" ? ["procurement" as const] : []), ...(user.role !== "buyer" ? ["production" as const, "inventory" as const, "planning" as const, "scheduling" as const, "quality" as const] : [])] as const).map((item) => <button key={item} onClick={() => setTab(item)} className={`border-b-2 px-4 py-3 text-sm font-medium capitalize ${tab === item ? "border-slate-900 text-slate-900" : "border-transparent text-slate-500"}`}>{item}</button>)}
         </nav>
         {tab === "overview" && <>
+          {user.role !== "buyer" && <FactoryDashboard token={token} orders={orders} />}
           <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {[["Orders", metrics.total], ["Awaiting review", metrics.pending], ["In production", metrics.production], ["Pairs ordered", metrics.pairs]].map(([label, value]) => <article key={label} className="rounded-xl border border-slate-200 bg-white p-5"><p className="text-sm text-slate-500">{label}</p><p className="mt-3 text-3xl font-semibold">{value}</p><p className="mt-2 text-xs text-slate-400">Live API records</p></article>)}
           </section>
