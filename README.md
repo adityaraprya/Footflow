@@ -197,3 +197,8 @@ The Alembic history contained two independent revision branches: inventory-led c
 ## Phase 1R — Transaction integrity hardening
 
 Production pair generation now locks the parent order while checking and creating pair units, preventing concurrent requests from independently generating the same order's pairs. Pair event updates and batch pair transitions lock the affected pair rows. Shipment creation locks the parent order and pair rows in a stable order while allocating pairs, complementing the database uniqueness constraint on shipment-pair allocation. These locks are effective on PostgreSQL; SQLite tests verify business behavior but do not emulate PostgreSQL row-level locking. Dedicated multi-session PostgreSQL concurrency tests and load tests remain a release gate.
+
+
+## Phase 1S — End-to-end lifecycle acceptance
+
+Added an API-level acceptance test that submits an order as a buyer, approves it as factory staff, generates individually tracked pairs, configures and passes product QC, packs the pairs, dispatches a shipment, exposes shipment tracking to the buyer, records delivery, and verifies the order reaches completed status. This validates the connected application workflow against the test database. It is not a browser-based UI test, external courier integration test, or PostgreSQL multi-session concurrency test.
