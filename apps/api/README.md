@@ -63,3 +63,14 @@ alembic upgrade head
 ```
 
 This phase has been committed but has not yet been exercised against a live database or verified with automated tests. Run the API and add role-isolation, migration, pair-generation, and status-transition tests before production use.
+
+
+## Factory workbench and buyer pair tracking (Phase 1F)
+
+- `GET /api/v1/production/orders/{order_id}/pairs` — lists pair records for an order. Factory roles can list any order; buyers are restricted to their own order.
+- The web factory workbench generates pair records, selects pairs for batch processing, records pair events, and displays authenticated QR images.
+- A USB/Bluetooth QR scanner operating as a keyboard input can enter a pair code into the scan station. Camera-based scanning is not included yet.
+- Buyers can view pair codes and buyer-safe production timelines for their own approved/in-production orders.
+- Batch requests accept an event type. Quality hold/pass must be recorded at quality control, packed at packing, and dispatched at dispatch. Pair state checks still enforce QC pass before packing and packing before dispatch.
+
+The web workbench is an initial operational UI. It has not yet been verified in a browser or against a running database.
