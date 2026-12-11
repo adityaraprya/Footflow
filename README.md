@@ -243,3 +243,14 @@ The factory/admin overview now includes a dedicated operations dashboard. It sum
 - Existing production events are append-only through the application API; this is application-level behavior, not a database-enforced immutable ledger or tamper-evident audit log.
 - Material movements are order-linked rather than pair-linked. Defect resolution remains a mutable status field, and a separate immutable resolution history is not yet implemented.
 - Traceability reflects information entered into Footflow and does not constitute independent physical verification.
+
+
+### Phase 1Y — Advanced audit and compliance
+
+- Added an append-only `audit_events` ledger with actor reference, action, entity, source IDs, before/after JSON snapshots, optional request correlation ID and timestamp.
+- Audit rows are written in the same database transaction as selected order submissions/reviews, individual and batch production events, QC inspections, defect creation/resolution, shipment dispatch and shipment tracking updates.
+- Added factory-only audit search with filters for action, entity type, actor, order, pair and date range. Administrators can export up to 10,000 matching rows as CSV.
+- Added a factory workspace audit panel. Buyer accounts cannot access internal audit endpoints.
+- Audit mutation is blocked by SQLAlchemy ORM guards and PostgreSQL/SQLite database triggers installed by migration `0011_audit_events`. Audit references are stored as identifiers rather than cascading foreign keys so source deletion cannot rewrite historical rows.
+- The initial schema migration dynamically creates current metadata; migration 0011 checks for an existing audit table/indexes before creating them, then installs immutability triggers.
+- Audit coverage is limited to the listed workflows; it is not yet a universal audit of every application mutation or a cryptographically signed/tamper-evident external ledger. Existing records are not retroactively backfilled.
