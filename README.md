@@ -85,3 +85,10 @@ Web: http://localhost:3000
 
 ## Security before production
 Set a unique production JWT secret, enforce HTTPS, configure exact frontend origins, add rate limiting and monitoring, back up PostgreSQL, and verify authorization tests before inviting real buyers.
+
+
+### Phase 1D — Individual pair tracking
+
+The API now includes pair-level production records, batch-to-pair association, append-only production event endpoints, buyer-scoped pair timelines, and QR PNG generation. Pair records are generated from approved order size breakdowns. See [API documentation](apps/api/README.md) and [Phase 1 architecture](docs/architecture/phase-1.md).
+
+**Validation status:** code committed; local tests, database migration execution, and end-to-end verification are still pending.
