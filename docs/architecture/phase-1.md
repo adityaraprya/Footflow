@@ -170,3 +170,12 @@ Shipment records associate one order with a carrier, optional tracking number an
 Tracking events preserve event code, description, optional location, event time and recording user. Supported lifecycle updates include pickup, in transit, out for delivery, delivery exception and delivered. Delivered shipments are closed to later tracking updates. Buyer shipment queries are filtered through the buyer's order ownership. The order is marked completed only after every generated pair has been allocated and every shipment for those pairs has been delivered; otherwise it remains partially dispatched.
 
 The web workspace supports factory dispatch creation and tracking updates, and buyer shipment history. Carrier integrations, automated tracking ingestion, challan PDF generation, cartonization, freight, proof-of-delivery attachments and returns are out of scope.
+
+
+## Phase 1O — Procurement and supplier management
+
+The procurement module adds supplier quotations, quotation lines, purchase orders, PO lines, goods receipts and receipt lines. Quotation lines retain material-specific unit prices, minimum order quantity and lead-time information. Draft purchase orders may reference a supplier quotation; when they do, supplier identity, quoted material, quoted unit price and minimum quantity are validated. Purchase-order approval/rejection is restricted to administrators.
+
+Goods receipts are permitted only against approved or partially received POs. Each receipt line records physical received quantity, accepted quantity and rejected quantity. Accepted quantity is posted to the inventory movement ledger at the PO unit cost; rejected quantity is recorded without increasing stock. PO line received quantities are accumulated, partial receipts remain open, and the PO becomes received only when all ordered quantities have been accounted for. Supplier performance reports PO value, received quantity, rejected quantity and rejection percentage.
+
+The factory UI supports quotation capture, draft PO creation, administrator approval, GRN posting and supplier performance review. The initial UI captures one material line per quotation/PO/GRN action. No supplier portal, RFQ email dispatch, currency/tax engine, invoice matching, payment processing, returns, automated reorder rules or external accounting integration is included.
