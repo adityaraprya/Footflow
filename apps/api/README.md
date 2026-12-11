@@ -186,3 +186,20 @@ Admin only:
 A PO linked to a quotation must use the same supplier, quoted material and quoted unit price, and meet the quoted minimum order quantity. Only approved POs can receive goods. Receipt quantities cannot exceed the remaining ordered quantity. Accepted goods create positive inventory ledger movements at the PO unit price; rejected goods are recorded in the GRN but do not enter stock. Partial receipts remain open until all ordered quantities have been accounted for. Supplier performance is based on recorded PO/GRN history.
 
 The current quotation form records one material line per quotation submission. This phase does not include email/RFQ dispatch, multi-currency or tax calculations, invoice matching, payment execution, returns to supplier, supplier portal access or automatic reordering.
+
+
+## Manufacturing costing and profitability (Phase 1P)
+
+Factory roles:
+- `GET /api/v1/costing/assumptions` — view currency, estimated labour rate/hour and estimated overhead/pair.
+- `GET /api/v1/costing/orders/{order_id}/report` — order/item estimate and actual-known cost report.
+- `POST /api/v1/costing/orders/{order_id}/entries` — record actual direct labour minutes, overhead or other cost, optionally assigned to an order item.
+- `GET /api/v1/costing/profitability` — order-level profitability register.
+
+Admin only:
+- `PUT /api/v1/costing/assumptions` — configure currency, labour rate and overhead/pair.
+- `PATCH /api/v1/costing/orders/{order_id}/items/{item_id}/selling-price` — set selling price per pair.
+
+Estimated material cost uses active product BOM quantities plus wastage multiplied by the weighted average of recorded positive receipt movements with unit cost. Estimated labour uses production-plan minutes and the configured hourly rate; estimated overhead uses configured overhead per pair. Actual material cost uses issued stock movement quantities and their captured unit-cost snapshot. New inventory issues now capture a weighted average receipt cost. Direct labour is calculated from recorded minutes and the captured hourly rate; overhead and other costs are manually recorded. Order-level cost entries are allocated to order items in proportion to pair quantity.
+
+Revenue and gross margin remain unavailable until every order item has a selling price. Historical material issues created before cost snapshots are not retroactively valued; reports flag their unpriced quantity and mark actual cost as incomplete. Gross profit is explicitly reported on known actual costs and may overstate profit when actual cost is incomplete. This is a management estimate, not statutory accounting or tax reporting. No tax, freight, depreciation, work-in-progress valuation, finished-goods valuation, invoice matching or accounting-system integration is included.
