@@ -86,6 +86,7 @@ class OrderItem(Base):
     leather_specification: Mapped[str | None] = mapped_column(String(160))
     sole_specification: Mapped[str | None] = mapped_column(String(160))
     quantity_pairs: Mapped[int] = mapped_column(Integer, nullable=False)
+    selling_price_per_pair: Mapped[float | None] = mapped_column(Numeric(14, 2))
     size_breakdown_json: Mapped[str | None] = mapped_column(Text)
     customization_notes: Mapped[str | None] = mapped_column(Text)
     order: Mapped[Order] = relationship(back_populates="items")
@@ -452,3 +453,27 @@ class GoodsReceiptLine(Base):
     unit_price: Mapped[float] = mapped_column(Numeric(14, 4), nullable=False)
     notes: Mapped[str | None] = mapped_column(Text)
     goods_receipt: Mapped[GoodsReceipt] = relationship(back_populates="lines")
+
+
+class FactoryCostingAssumption(Base):
+    __tablename__ = "factory_costing_assumptions"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
+    currency: Mapped[str] = mapped_column(String(3), default="INR", nullable=False)
+    labour_rate_per_hour: Mapped[float] = mapped_column(Numeric(14, 2), default=0, nullable=False)
+    overhead_per_pair: Mapped[float] = mapped_column(Numeric(14, 2), default=0, nullable=False)
+    updated_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class OrderCostEntry(Base):
+    __tablename__ = "order_cost_entries"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    order_id: Mapped[str] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"), nullable=False, index=True)
+    order_item_id: Mapped[str | None] = mapped_column(ForeignKey("order_items.id", ondelete="SET NULL"), index=True)
+    cost_type: Mapped[str] = mapped_column(String(24), nullable=False)
+    description: Mapped[str] = mapped_column(String(300), nullable=False)
+    labour_minutes: Mapped[float | None] = mapped_column(Numeric(14, 2))
+    hourly_rate: Mapped[float | None] = mapped_column(Numeric(14, 2))
+    amount: Mapped[float] = mapped_column(Numeric(14, 2), nullable=False)
+    recorded_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
