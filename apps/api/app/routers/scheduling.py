@@ -110,10 +110,10 @@ def create_schedule(payload: ScheduleCreate, db: Session = Depends(get_db), user
     if route_stage is None:
         raise HTTPException(status_code=422, detail="Stage is not part of the product's active routing")
     shift = db.scalar(select(FactoryShift).where(
-        FactoryShift.weekday == payload.starts_at.weekday(),
+        FactoryShift.weekday == local_start.weekday(),
         FactoryShift.is_active.is_(True),
-        FactoryShift.start_time <= payload.starts_at.strftime("%H:%M"),
-        FactoryShift.end_time >= payload.ends_at.strftime("%H:%M"),
+        FactoryShift.start_time <= local_start.strftime("%H:%M"),
+        FactoryShift.end_time >= local_end.strftime("%H:%M"),
     ))
     if shift is None:
         raise HTTPException(status_code=409, detail="No active shift covers this entire schedule block")
