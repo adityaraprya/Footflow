@@ -452,3 +452,49 @@ class QualityMetricsResponse(BaseModel):
     defect_count: int
     open_defects: int
     first_pass_yield_percent: float
+
+
+class ShipmentCreate(BaseModel):
+    pair_codes: list[str] = Field(min_length=1, max_length=1000)
+    carrier: str = Field(min_length=2, max_length=120)
+    tracking_number: str | None = Field(default=None, max_length=160)
+    dispatch_reference: str | None = Field(default=None, max_length=120)
+    notes: str | None = Field(default=None, max_length=2000)
+
+
+class ShipmentEventCreate(BaseModel):
+    event_code: str = Field(pattern="^(picked_up|in_transit|out_for_delivery|delivered|exception)$")
+    description: str = Field(min_length=3, max_length=500)
+    location: str | None = Field(default=None, max_length=180)
+    occurred_at: datetime | None = None
+
+
+class ShipmentPairResponse(BaseModel):
+    pair_code: str
+    size: str
+    status: str
+
+
+class ShipmentTrackingEventResponse(BaseModel):
+    id: str
+    event_code: str
+    description: str
+    location: str | None
+    occurred_at: datetime
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ShipmentResponse(BaseModel):
+    id: str
+    shipment_number: str
+    order_id: str
+    order_number: str
+    carrier: str
+    tracking_number: str | None
+    dispatch_reference: str | None
+    status: str
+    notes: str | None
+    dispatched_at: datetime
+    delivered_at: datetime | None
+    pairs: list[ShipmentPairResponse]
+    events: list[ShipmentTrackingEventResponse]
