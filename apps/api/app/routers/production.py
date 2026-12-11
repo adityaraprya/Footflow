@@ -24,8 +24,10 @@ router = APIRouter(prefix="/production", tags=["production"])
 FACTORY_ROLES = (UserRole.admin, UserRole.factory_staff)
 STANDARD_STAGES = ("material_preparation", "cutting", "skiving", "stitching", "lasting", "sole_attaching", "finishing", "quality_control", "packing", "dispatch")
 
-def _pair_for_user(db: Session, pair_code: str, user: User) -> PairUnit:
+def _pair_for_user(db: Session, pair_code: str, user: User, lock: bool = False) -> PairUnit:
     query = select(PairUnit).join(OrderItem).join(Order).where(PairUnit.pair_code == pair_code)
+    if lock:
+        query = query.with_for_update()
     if user.role == UserRole.buyer:
         buyer = db.scalar(select(Buyer).where(Buyer.user_id == user.id))
         if buyer is None:
@@ -64,7 +66,7 @@ def _apply_status(pair: PairUnit, event_type: str) -> None:
 
 @router.post("/orders/{order_id}/generate-pairs", response_model=list[PairResponse])
 def generate_pairs(order_id: str, db: Session = Depends(get_db), user: User = Depends(require_roles(*FACTORY_ROLES))):
-    order = db.scalar(select(Order).where(Order.id == order_id).options(selectinload(Order.items).selectinload(OrderItem.pairs)))
+    order = db.scalar(select(Order).where(Order.id == order_id).with_for_update().options(selectinload(Order.items).selectinload(OrderItem.pairs)))
     if order is None:
         raise HTTPException(status_code=404, detail="Order not found")
     if order.status not in (OrderStatus.approved, OrderStatus.in_production):
@@ -125,7 +127,7 @@ def record_pair_event(pair_code: str, payload: PairEventCreate, db: Session = De
     required_stage = {"quality_hold": "quality_control", "quality_pass": "quality_control", "packed": "packing", "dispatched": "dispatch"}.get(payload.event_type)
     if required_stage and payload.stage != required_stage:
         raise HTTPException(status_code=422, detail=f"{payload.event_type} events must be recorded at the {required_stage} stage")
-    pair = _pair_for_user(db, pair_code, user)
+    pair = _pair_for_user(db, pair_code, user, lock=True)
     _apply_status(pair, payload.event_type)
     event = ProductionEvent(pair_id=pair.id, stage=payload.stage, event_type=payload.event_type, result=payload.result, notes=payload.notes, recorded_by=user.id)
     db.add(event)
@@ -139,7 +141,7 @@ def record_batch(payload: BatchCreate, db: Session = Depends(get_db), user: User
         raise HTTPException(status_code=422, detail=f"Unknown stage. Allowed stages: {', '.join(STANDARD_STAGES)}")
     if len(set(payload.pair_ids)) != len(payload.pair_ids):
         raise HTTPException(status_code=422, detail="Duplicate pair IDs are not allowed")
-    pairs = db.scalars(select(PairUnit).where(PairUnit.id.in_(payload.pair_ids))).all()
+    pairs = db.scalars(select(PairUnit).where(PairUnit.id.in_(payload.pair_ids)).order_by(PairUnit.id).with_for_update()).all()
     if len(pairs) != len(payload.pair_ids):
         raise HTTPException(status_code=404, detail="One or more pairs were not found")
     required_stage = {"quality_hold": "quality_control", "quality_pass": "quality_control", "packed": "packing", "dispatched": "dispatch"}.get(payload.event_type)
