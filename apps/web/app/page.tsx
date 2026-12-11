@@ -16,6 +16,15 @@ type OrderItem = { id: string; description: string; quantity_pairs: number; size
 type Order = { id: string; order_number: string; buyer_id: string; status: string; requested_delivery_date?: string | null; committed_delivery_date?: string | null; created_at: string; items: OrderItem[] };
 type Pair = { id: string; pair_code: string; size: string; status: string; created_at: string };
 type PairTimeline = { pair_code: string; size: string; status: string; events: { id: string; stage: string; event_type: string; result?: string | null; occurred_at: string }[] };
+type PairTraceability = {
+  pair_code: string; size: string; current_status: string; order_number: string; order_item: string;
+  events: { id: string; stage: string; event_type: string; result: string | null; notes: string | null; recorded_by: string; occurred_at: string; batch_id: string | null }[];
+  quality_inspections: { id: string; outcome: string; inspector_id: string | null; notes: string | null; inspected_at: string }[];
+  defects: { id: string; code: string; category: string; description: string; severity: string; status: string; resolution_notes: string | null; resolved_at: string | null }[];
+  material_movements: { material_sku: string; material_name: string; movement_type: string; quantity_delta: number; unit: string; reference: string | null; created_at: string }[];
+  shipments: { shipment_number: string; carrier: string; tracking_number: string | null; status: string; dispatched_at: string; delivered_at: string | null; tracking_events: { event_code: string; description: string; location: string | null; occurred_at: string }[] }[];
+  limitations: string[];
+};
 const STAGES = ["material_preparation", "cutting", "skiving", "stitching", "lasting", "sole_attaching", "finishing", "quality_control", "packing", "dispatch"];
 type Notice = { kind: "success" | "error"; text: string };
 
@@ -36,7 +45,7 @@ export default function Home() {
   const [stage, setStage] = useState("cutting");
   const [eventType, setEventType] = useState("stage_update");
   const [pairCodeInput, setPairCodeInput] = useState("");
-  const [timeline, setTimeline] = useState<PairTimeline | null>(null);
+  const [timeline, setTimeline] = useState<PairTimeline | null>(null);\n  const [traceability, setTraceability] = useState<PairTraceability | null>(null);
   const [batchNotes, setBatchNotes] = useState("");
   const [qrImageUrl, setQrImageUrl] = useState("");
   const [loading, setLoading] = useState(false);
@@ -125,7 +134,7 @@ export default function Home() {
 
 
   async function loadPairs(orderId: string) {
-    setProductionOrderId(orderId); setSelectedPairs([]); setTimeline(null);
+    setProductionOrderId(orderId); setSelectedPairs([]); setTimeline(null); setTraceability(null);
     const result = await request(`/production/orders/${orderId}/pairs`);
     setPairs(result);
   }
@@ -146,8 +155,19 @@ export default function Home() {
     if (!clean) return;
     try {
       const result = await request(`/production/pairs/${encodeURIComponent(clean)}`);
-      setTimeline(result); setPairCodeInput(clean);
+      setTimeline(result); setTraceability(null); setPairCodeInput(clean);
     } catch (error) { setNotice({ kind: "error", text: error instanceof Error ? error.message : "Pair not found" }); setTimeline(null); }
+  }
+
+
+  async function loadTraceability(code: string) {
+    try {
+      const result = await request(`/production/pairs/${encodeURIComponent(code.trim())}/traceability`);
+      setTraceability(result);
+    } catch (error) {
+      setNotice({ kind: "error", text: error instanceof Error ? error.message : "Traceability record could not be loaded" });
+      setTraceability(null);
+    }
   }
 
   async function recordPairEvent() {
@@ -267,6 +287,18 @@ export default function Home() {
             {qrImageUrl && <div className="mt-4 inline-flex flex-col items-center rounded-lg border border-slate-200 p-3"><img src={qrImageUrl} alt="Pair QR code" className="h-40 w-40" /><button onClick={() => setQrImageUrl("")} className="mt-2 text-xs text-slate-500">Close QR</button></div>}
             {timeline && <div className="mt-5 rounded-lg bg-slate-50 p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-mono font-semibold">{timeline.pair_code}</p><p className="text-xs text-slate-500">Size {timeline.size} · {timeline.status.replaceAll("_", " ")}</p></div><span className="text-xs text-slate-500">{timeline.events.length} events</span></div>
               <div className="mt-4 space-y-2">{timeline.events.map((event) => <div key={event.id} className="flex justify-between gap-3 border-l-2 border-slate-300 py-1 pl-3 text-sm"><span className="capitalize">{event.stage.replaceAll("_", " ")} · {event.event_type.replaceAll("_", " ")}</span><time className="text-xs text-slate-400">{new Date(event.occurred_at).toLocaleString()}</time></div>)}</div>
+              <div className="mt-4"><button onClick={() => loadTraceability(timeline.pair_code)} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold">Load full traceability record</button></div>
+              {traceability && <div className="mt-4 space-y-4 rounded-lg border border-slate-200 bg-white p-4">
+                <div><p className="font-semibold">Pair traceability · {traceability.pair_code}</p><p className="text-xs text-slate-500">{traceability.order_number} · {traceability.order_item} · Size {traceability.size} · {traceability.current_status.replaceAll("_", " ")}</p></div>
+                <div><h4 className="text-sm font-semibold">Production activity and accountability</h4><div className="mt-2 space-y-2">{traceability.events.map((event) => <div key={event.id} className="rounded-md bg-slate-50 p-3 text-xs"><div className="flex flex-wrap justify-between gap-2"><span className="font-semibold">{event.stage.replaceAll("_", " ")} · {event.event_type.replaceAll("_", " ")}</span><time className="text-slate-400">{new Date(event.occurred_at).toLocaleString()}</time></div><p className="mt-1 text-slate-600">Recorded by {event.recorded_by}{event.batch_id ? " · Batch operation" : ""}</p>{event.notes && <p className="mt-1 text-slate-500">{event.notes}</p>}</div>)}{traceability.events.length === 0 && <p className="text-xs text-slate-500">No production events recorded.</p>}</div></div>
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div><h4 className="text-sm font-semibold">Quality inspections</h4>{traceability.quality_inspections.map((inspection) => <p key={inspection.id} className="mt-2 text-xs text-slate-600">{inspection.outcome.toUpperCase()} · {new Date(inspection.inspected_at).toLocaleString()}{inspection.notes ? ` · ${inspection.notes}` : ""}</p>)}{traceability.quality_inspections.length === 0 && <p className="mt-2 text-xs text-slate-500">No inspections recorded.</p>}</div>
+                  <div><h4 className="text-sm font-semibold">Defects and rework</h4>{traceability.defects.map((defect) => <p key={defect.id} className="mt-2 text-xs text-slate-600">{defect.code} · {defect.severity} · {defect.status}{defect.resolution_notes ? ` · ${defect.resolution_notes}` : ""}</p>)}{traceability.defects.length === 0 && <p className="mt-2 text-xs text-slate-500">No defects recorded.</p>}</div>
+                  <div><h4 className="text-sm font-semibold">Order-linked material movements</h4>{traceability.material_movements.map((movement, index) => <p key={`${movement.material_sku}-${index}`} className="mt-2 text-xs text-slate-600">{movement.material_name} · {movement.movement_type} · {movement.quantity_delta} {movement.unit}</p>)}{traceability.material_movements.length === 0 && <p className="mt-2 text-xs text-slate-500">No linked material movements.</p>}</div>
+                  <div><h4 className="text-sm font-semibold">Dispatch and delivery</h4>{traceability.shipments.map((shipment) => <div key={shipment.shipment_number} className="mt-2 text-xs text-slate-600">{shipment.shipment_number} · {shipment.carrier} · {shipment.status}{shipment.tracking_number ? ` · ${shipment.tracking_number}` : ""}{shipment.tracking_events.map((event, index) => <p key={index} className="mt-1 text-slate-500">{event.event_code} · {event.description} · {new Date(event.occurred_at).toLocaleString()}</p>)}</div>)}{traceability.shipments.length === 0 && <p className="mt-2 text-xs text-slate-500">Not dispatched.</p>}</div>
+                </div>
+                <div className="rounded-md bg-amber-50 p-3"><p className="text-xs font-semibold text-amber-900">Traceability scope</p>{traceability.limitations.map((limitation, index) => <p key={index} className="mt-1 text-xs text-amber-800">{limitation}</p>)}</div>
+              </div>}
               <div className="mt-5 grid gap-3 md:grid-cols-[1fr_1fr_1fr_auto]"><label className="text-sm font-medium">Stage<select value={stage} onChange={(e) => setStage(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2">{STAGES.map((s) => <option key={s} value={s}>{s.replaceAll("_", " ")}</option>)}</select></label><label className="text-sm font-medium">Event<select value={eventType} onChange={(e) => setEventType(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2">{["stage_update", "quality_hold", "quality_pass", "rework", "packed", "dispatched"].map((e) => <option key={e} value={e}>{e.replaceAll("_", " ")}</option>)}</select></label><button onClick={recordPairEvent} disabled={loading} className="self-end rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white">Record event</button></div>
             </div>}
           </article>
