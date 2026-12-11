@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.db import get_db
 from app.dependencies import require_roles
-from app.models import Material, MaterialReservation, Order, OrderItem, OrderStatus, ProductBillOfMaterial, StockMovement, Supplier, User, UserRole
+from app.models import Material, MaterialReservation, Order, OrderStatus, ProductBillOfMaterial, StockMovement, Supplier, User, UserRole
 from app.schemas import (
     MaterialCreate, MaterialIssueCreate, MaterialReservationCreate, MaterialResponse,
     ReservationResponse, StockLevelResponse, StockMovementResponse, StockReceiptCreate,
