@@ -133,8 +133,8 @@ def create_schedule(payload: ScheduleCreate, db: Session = Depends(get_db), user
     overlaps = db.scalars(select(WorkstationSchedule).where(
         WorkstationSchedule.workstation_id == workstation.id,
         WorkstationSchedule.status == "scheduled",
-        WorkstationSchedule.starts_at < payload.ends_at,
-        WorkstationSchedule.ends_at > payload.starts_at,
+        WorkstationSchedule.starts_at < schedule_end_utc,
+        WorkstationSchedule.ends_at > schedule_start_utc,
     )).all()
     boundaries = []
     for booking in overlaps:
