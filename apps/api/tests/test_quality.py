@@ -79,11 +79,19 @@ def test_failed_inspection_records_defect_and_reinspection_can_pass(
 
     resolved = client.post(
         f"/api/v1/quality/defects/{failed.json()['defects'][0]['id']}/resolve",
-        headers=headers,
+        headers={**headers, "X-Request-ID": "defect-resolution-test-001"},
         json={"resolution_notes": "Sole rebonded and pressed; ready for reinspection"},
     )
     assert resolved.status_code == 200
     assert resolved.json()["status"] == "resolved"
+    audit = client.get(
+        f"/api/v1/audit/events?pair_id={pair['id']}&action=quality.defect.resolved",
+        headers=headers,
+    )
+    assert audit.status_code == 200, audit.text
+    assert audit.json()["items"][0]["before"]["status"] == "open"
+    assert audit.json()["items"][0]["after"]["status"] == "resolved"
+    assert audit.json()["items"][0]["request_id"] == "defect-resolution-test-001"
 
     passed = client.post(
         f"/api/v1/quality/pairs/{pair['pair_code']}/inspections",
