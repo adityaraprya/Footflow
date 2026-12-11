@@ -199,6 +199,7 @@ def add_tracking_event(
     )
     db.add(event)
     shipment.status = status_by_event[payload.event_code]
+    db.flush()
     if payload.event_code == "delivered":
         shipment.delivered_at = occurred_at
         order = db.get(Order, shipment.order_id)
