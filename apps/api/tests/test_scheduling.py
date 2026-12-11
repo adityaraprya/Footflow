@@ -88,3 +88,45 @@ def test_buyer_cannot_access_factory_scheduling(client, make_user, auth_header):
     buyer = make_user(UserRole.buyer)
     response = client.get("/api/v1/scheduling/workstations", headers=auth_header(buyer))
     assert response.status_code == 403
+
+
+def test_capacity_snapshot_reports_shift_based_workstation_and_operator_utilization(
+    client, db_session, make_user, make_buyer, make_order, auth_header
+):
+    staff = make_user(UserRole.factory_staff)
+    headers = auth_header(staff)
+    plan = _configured_plan(db_session, make_buyer, make_order)
+    workstation = Workstation(code="CAP-CUT", name="Capacity cutting table", department="cutting", parallel_capacity=2)
+    operator = FactoryOperator(employee_code="CAP-EMP", full_name="Capacity Operator", skill_department="cutting")
+    shift = FactoryShift(name="Capacity day", weekday=1, start_time="08:00", end_time="17:00")
+    db_session.add_all([workstation, operator, shift])
+    db_session.commit()
+
+    created = client.post("/api/v1/scheduling/schedule", headers=headers, json={
+        "production_plan_id": plan.id, "workstation_id": workstation.id, "operator_id": operator.id,
+        "stage_code": "cutting", "starts_at": "2027-01-05T03:30:00Z", "ends_at": "2027-01-05T05:30:00Z",
+    })
+    assert created.status_code == 201, created.text
+
+    response = client.get(
+        "/api/v1/scheduling/capacity?starts_from=2027-01-05T00:00:00Z&ends_before=2027-01-06T00:00:00Z",
+        headers=headers,
+    )
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["workstation_count"] == 1
+    assert result["operator_count"] == 1
+    assert result["scheduled_blocks"] == 1
+    assert result["workstation_capacity_hours"] == 18
+    assert result["scheduled_workstation_hours"] == 2
+    assert result["workstation_utilization_percent"] == 11.1
+    assert result["operator_capacity_hours"] == 9
+    assert result["assigned_operator_hours"] == 2
+    assert result["operator_utilization_percent"] == 22.2
+    assert result["departments"][0]["department"] == "cutting"
+
+
+def test_buyer_cannot_access_capacity_snapshot(client, make_user, auth_header):
+    buyer = make_user(UserRole.buyer)
+    response = client.get("/api/v1/scheduling/capacity", headers=auth_header(buyer))
+    assert response.status_code == 403
