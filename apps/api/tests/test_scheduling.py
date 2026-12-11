@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 
 from app.models import (
     FactoryOperator, FactoryShift, Material, Product, ProductBillOfMaterial,
-    ProductRouteStage, ProductionPlan, Workstation,
+    ProductRouteStage, ProductionPlan, UserRole, Workstation,
 )
 
 
