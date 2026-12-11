@@ -188,3 +188,8 @@ The costing module introduces factory-wide currency, estimated labour rate/hour 
 Estimated material cost is calculated from active BOM quantities, wastage and weighted-average recorded receipt prices. Estimated labour cost uses production-plan labour minutes multiplied by the configured hourly rate. Estimated overhead uses the configured per-pair rate. Actual material cost is calculated from order-linked issue movements using unit-cost snapshots; the inventory issue workflow now captures a weighted average receipt cost at issue time. Direct labour entries store minutes and the rate used; overhead and other costs are entered as amounts. Order-level manual costs are allocated across items by pair quantity.
 
 The report compares estimated cost with actual known cost, revenue and gross profit/margin. Revenue and margin are withheld when any item lacks a selling price. Historical issues without cost snapshots are flagged as unpriced and actual cost is marked incomplete; gross profit on known cost may overstate profit in that case. These are operational management estimates, not statutory accounting. Tax, freight, depreciation, WIP/finished goods valuation, supplier invoice matching, payment reconciliation and accounting integration are not included.
+
+
+## Validation boundary
+
+The automated GitHub Actions workflow runs API tests against SQLite and runs frontend lint/build checks. It does not prove the migration chain against a live PostgreSQL database, PostgreSQL row-lock/concurrency behavior, browser end-to-end workflows, or production deployment readiness. Run the Alembic upgrade against a disposable PostgreSQL database before treating a release as deployment-ready.
