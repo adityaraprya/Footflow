@@ -98,6 +98,8 @@ def create_schedule(payload: ScheduleCreate, db: Session = Depends(get_db), user
     factory_tz = ZoneInfo(settings.factory_timezone)
     local_start = payload.starts_at.astimezone(factory_tz) if payload.starts_at.tzinfo else payload.starts_at.replace(tzinfo=factory_tz)
     local_end = payload.ends_at.astimezone(factory_tz) if payload.ends_at.tzinfo else payload.ends_at.replace(tzinfo=factory_tz)
+    schedule_start_utc = local_start.astimezone(timezone.utc)
+    schedule_end_utc = local_end.astimezone(timezone.utc)
     if local_start.date() != local_end.date():
         raise HTTPException(status_code=422, detail="A schedule block must fit within one factory-local calendar day")
     workstation = db.scalar(select(Workstation).where(Workstation.id == payload.workstation_id, Workstation.is_active.is_(True)).with_for_update())
@@ -111,7 +113,7 @@ def create_schedule(payload: ScheduleCreate, db: Session = Depends(get_db), user
         if value.tzinfo is not None:
             return value.astimezone(timezone.utc).replace(tzinfo=None)
         return value
-    if as_utc_naive(payload.starts_at) < as_utc_naive(plan.planned_start_at) or as_utc_naive(payload.ends_at) > as_utc_naive(plan.planned_end_at):
+    if as_utc_naive(schedule_start_utc) < as_utc_naive(plan.planned_start_at) or as_utc_naive(schedule_end_utc) > as_utc_naive(plan.planned_end_at):
         raise HTTPException(status_code=422, detail="Schedule block must remain inside the production plan window")
     route_stage = db.scalar(select(ProductRouteStage).where(
         ProductRouteStage.product_id == order_item.product_id,
@@ -164,7 +166,7 @@ def create_schedule(payload: ScheduleCreate, db: Session = Depends(get_db), user
     item = WorkstationSchedule(
         production_plan_id=plan.id, workstation_id=workstation.id,
         operator_id=payload.operator_id, stage_code=payload.stage_code,
-        starts_at=payload.starts_at, ends_at=payload.ends_at,
+        starts_at=schedule_start_utc, ends_at=schedule_end_utc,
         status="scheduled", created_by=user.id,
     )
     db.add(item)
