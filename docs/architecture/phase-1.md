@@ -64,3 +64,12 @@ Implemented the first production traceability layer:
 - Packing requires a quality-pass state; dispatch requires packed state.
 
 Initial stages are a shared standard list. Configurable per-product routing, material consumption, rework workflow detail, QC checklists, dispatch documents, and live push updates remain future work. Implementation is committed but not yet locally tested or validated against a running database.
+
+
+## Phase 1F — Factory production workbench
+
+The Next.js workspace now includes a factory production queue for approved orders, pair generation/lookup, a pair workbench, pair event entry, multi-pair batch recording, and authenticated QR image display. The scan station accepts a scanner that types the QR payload into a focused input (keyboard-wedge scanner) or manual pair-code entry. Buyers can list pair codes for their own eligible orders and view buyer-safe event timelines.
+
+The API now exposes order-scoped pair listing and validates that quality hold/pass events occur at quality control, packing events at packing, and dispatch events at dispatch. Batch updates accept the same event types and apply pair status checks.
+
+Still pending: camera-based scanning, automated stage progression/routing, richer QC checklists and defect codes, rework disposition, dispatch documents, inventory/material consumption, and automated tests. This phase is committed but not locally built or end-to-end tested.
