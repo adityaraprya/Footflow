@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
@@ -208,7 +208,7 @@ def add_tracking_event(
             .join(Shipment, ShipmentPair.shipment_id == Shipment.id)
             .where(ShipmentPair.pair_id.in_(order_pair_ids))
         ).all()
-        all_pairs = db.scalar(select(__import__("sqlalchemy").func.count(PairUnit.id)).join(OrderItem).where(OrderItem.order_id == order.id)) or 0
+        all_pairs = db.scalar(select(func.count(PairUnit.id)).join(OrderItem).where(OrderItem.order_id == order.id)) or 0
         if len(shipped_rows) == all_pairs and all(row.status == "delivered" for row in shipped_rows):
             order.status = OrderStatus.completed
         else:
