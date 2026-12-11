@@ -14,7 +14,7 @@ from app.dependencies import require_roles
 from app.models import (
     Buyer, Order, OrderItem, OrderStatus, PairStatus, PairUnit,
     ProductionBatch, ProductionBatchPair, ProductionEvent, ProductionPlan,
-    Workstation, WorkstationSchedule, User, UserRole,
+    Material, PairDefect, QualityInspection, Shipment, ShipmentPair, ShipmentTrackingEvent,\n    StockMovement, Workstation, WorkstationSchedule, User, UserRole,
 )
 from app.routers.orders import buyer_for_user
 from app.schemas import (
@@ -66,7 +66,22 @@ def _apply_status(pair: PairUnit, event_type: str) -> None:
             raise HTTPException(status_code=409, detail="This pair cannot receive a standard stage update in its current status")
         pair.status = PairStatus.in_production
 
-@router.post("/orders/{order_id}/generate-pairs", response_model=list[PairResponse])
+
+def _validate_stage_progression(db: Session, pair: PairUnit, stage: str) -> None:
+    """Prevent pair-level standard stage records from moving backwards."""
+    if stage not in STANDARD_STAGES:
+        raise HTTPException(status_code=422, detail=f"Unknown stage. Allowed stages: {', '.join(STANDARD_STAGES)}")
+    previous = db.scalars(
+        select(ProductionEvent.stage).where(
+            ProductionEvent.pair_id == pair.id,
+            ProductionEvent.event_type == "stage_update",
+        )
+    ).all()
+    if previous:
+        last_index = max(STANDARD_STAGES.index(value) for value in previous if value in STANDARD_STAGES)
+        if STANDARD_STAGES.index(stage) < last_index:
+            raise HTTPException(status_code=409, detail="Production stage cannot move backwards; record rework through quality control")
+\n@router.post("/orders/{order_id}/generate-pairs", response_model=list[PairResponse])
 def generate_pairs(order_id: str, db: Session = Depends(get_db), user: User = Depends(require_roles(*FACTORY_ROLES))):
     order = db.scalar(select(Order).where(Order.id == order_id).with_for_update().options(selectinload(Order.items).selectinload(OrderItem.pairs)))
     if order is None:
@@ -121,6 +136,91 @@ def get_pair_timeline(pair_code: str, db: Session = Depends(get_db), user: User 
     return BuyerPairResponse(pair_code=pair.pair_code, size=pair.size, status=pair.status.value, events=[
         PairEventResponse(id=e.id, stage=e.stage, event_type=e.event_type, result=e.result, occurred_at=e.occurred_at) for e in events
     ])
+
+
+@router.get("/pairs/{pair_code}/traceability")
+def pair_traceability(pair_code: str, db: Session = Depends(get_db), user: User = Depends(require_roles(*FACTORY_ROLES))):
+    """Factory-only joined traceability record for one individually tracked pair."""
+    pair = _pair_for_user(db, pair_code, user, lock=False)
+    item = db.get(OrderItem, pair.order_item_id)
+    order = db.get(Order, item.order_id)
+    events = db.scalars(
+        select(ProductionEvent).where(ProductionEvent.pair_id == pair.id)
+        .order_by(ProductionEvent.occurred_at, ProductionEvent.id)
+    ).all()
+    actor_ids = {event.recorded_by for event in events if event.recorded_by}
+    actors = {actor.id: actor.full_name for actor in db.scalars(select(User).where(User.id.in_(actor_ids))).all()} if actor_ids else {}
+    inspections = db.scalars(
+        select(QualityInspection).where(QualityInspection.pair_id == pair.id)
+        .order_by(QualityInspection.inspected_at, QualityInspection.id)
+    ).all()
+    defects = db.scalars(
+        select(PairDefect).where(PairDefect.pair_id == pair.id)
+        .order_by(PairDefect.created_at, PairDefect.id)
+    ).all()
+    shipment_links = db.scalars(select(ShipmentPair).where(ShipmentPair.pair_id == pair.id)).all()
+    shipments = []
+    for link in shipment_links:
+        shipment = db.get(Shipment, link.shipment_id)
+        tracking = db.scalars(
+            select(ShipmentTrackingEvent).where(ShipmentTrackingEvent.shipment_id == shipment.id)
+            .order_by(ShipmentTrackingEvent.occurred_at, ShipmentTrackingEvent.id)
+        ).all()
+        shipments.append({
+            "shipment_number": shipment.shipment_number,
+            "carrier": shipment.carrier,
+            "tracking_number": shipment.tracking_number,
+            "status": shipment.status,
+            "dispatched_at": shipment.dispatched_at,
+            "delivered_at": shipment.delivered_at,
+            "tracking_events": [{
+                "event_code": event.event_code, "description": event.description,
+                "location": event.location, "occurred_at": event.occurred_at,
+            } for event in tracking],
+        })
+    movements = db.scalars(
+        select(StockMovement, Material).join(Material, StockMovement.material_id == Material.id)
+        .where(StockMovement.order_id == order.id)
+        .order_by(StockMovement.created_at, StockMovement.id)
+    ).all()
+    return {
+        "pair_code": pair.pair_code,
+        "size": pair.size,
+        "current_status": pair.status.value,
+        "order_number": order.order_number,
+        "order_item": item.description,
+        "events": [{
+            "id": event.id, "stage": event.stage, "event_type": event.event_type,
+            "result": event.result, "notes": event.notes,
+            "recorded_by": actors.get(event.recorded_by, "Former or unavailable user"),
+            "recorded_by_id": event.recorded_by,
+            "occurred_at": event.occurred_at, "batch_id": event.batch_id,
+        } for event in events],
+        "quality_inspections": [{
+            "id": inspection.id, "outcome": inspection.outcome,
+            "inspector_id": inspection.inspector_id, "notes": inspection.notes,
+            "inspected_at": inspection.inspected_at,
+        } for inspection in inspections],
+        "defects": [{
+            "id": defect.id, "code": defect.defect_code, "category": defect.category,
+            "description": defect.description, "severity": defect.severity,
+            "status": defect.status, "resolution_notes": defect.resolution_notes,
+            "resolved_by": defect.resolved_by, "resolved_at": defect.resolved_at,
+            "created_at": defect.created_at,
+        } for defect in defects],
+        "material_movements": [{
+            "material_sku": material.sku, "material_name": material.name,
+            "movement_type": movement.movement_type, "quantity_delta": float(movement.quantity_delta),
+            "unit": material.unit, "reference": movement.reference,
+            "created_at": movement.created_at,
+        } for movement, material in movements],
+        "shipments": shipments,
+        "limitations": [
+            "Material movements are shown at order level because inventory issue records are not currently linked to individual pair IDs.",
+            "Defect resolution fields are mutable; a separate immutable resolution history is not yet available.",
+            "Traceability records represent data entered in Footflow and are not independently verified physical evidence.",
+        ],
+    }
 
 @router.post("/pairs/{pair_code}/events", response_model=PairEventResponse, status_code=status.HTTP_201_CREATED)
 def record_pair_event(pair_code: str, payload: PairEventCreate, db: Session = Depends(get_db), user: User = Depends(require_roles(*FACTORY_ROLES))):
