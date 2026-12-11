@@ -166,3 +166,113 @@ def pair_qr(pair_code: str, db: Session = Depends(get_db), user: User = Depends(
     image.save(buffer, format="PNG")
     buffer.seek(0)
     return StreamingResponse(buffer, media_type="image/png", headers={"Content-Disposition": f'inline; filename="{pair.pair_code}.png"'})
+
+
+@router.get("/execution")
+def execution_intelligence(
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles(*FACTORY_ROLES)),
+):
+    """Compare scheduled stage blocks with pair-level progress events recorded so far."""
+    now = datetime.now(timezone.utc)
+    rows = db.execute(
+        select(WorkstationSchedule, ProductionPlan, OrderItem, Order, Workstation)
+        .join(ProductionPlan, WorkstationSchedule.production_plan_id == ProductionPlan.id)
+        .join(OrderItem, ProductionPlan.order_item_id == OrderItem.id)
+        .join(Order, OrderItem.order_id == Order.id)
+        .join(Workstation, WorkstationSchedule.workstation_id == Workstation.id)
+        .where(
+            WorkstationSchedule.status == "scheduled",
+            Order.status.in_((OrderStatus.approved, OrderStatus.in_production, OrderStatus.partially_dispatched)),
+        )
+        .order_by(WorkstationSchedule.ends_at)
+    ).all()
+
+    item_ids = list({item.id for _, _, item, _, _ in rows})
+    pairs_by_item: dict[str, list[PairUnit]] = {}
+    if item_ids:
+        for pair in db.scalars(select(PairUnit).where(PairUnit.order_item_id.in_(item_ids))).all():
+            pairs_by_item.setdefault(pair.order_item_id, []).append(pair)
+
+    pair_ids = [pair.id for values in pairs_by_item.values() for pair in values]
+    events_by_stage: dict[tuple[str, str], list[datetime]] = {}
+    if pair_ids:
+        for event in db.scalars(select(ProductionEvent).where(ProductionEvent.pair_id.in_(pair_ids))).all():
+            if event.event_type == "quality_hold":
+                continue
+            occurred = event.occurred_at
+            if occurred.tzinfo is None:
+                occurred = occurred.replace(tzinfo=timezone.utc)
+            else:
+                occurred = occurred.astimezone(timezone.utc)
+            events_by_stage.setdefault((event.pair_id, event.stage), []).append(occurred)
+
+    blocks = []
+    overdue_pair_gaps = 0
+    stage_gaps: dict[str, int] = {}
+    for schedule, plan, item, order, workstation in rows:
+        pairs = pairs_by_item.get(item.id, [])
+        target = len(pairs)
+        recorded_times = [
+            timestamp
+            for pair in pairs
+            for timestamp in events_by_stage.get((pair.id, schedule.stage_code), [])
+        ]
+        recorded_pairs = len({
+            pair.id for pair in pairs
+            if events_by_stage.get((pair.id, schedule.stage_code))
+        })
+        starts = schedule.starts_at
+        ends = schedule.ends_at
+        if starts.tzinfo is None:
+            starts = starts.replace(tzinfo=timezone.utc)
+        else:
+            starts = starts.astimezone(timezone.utc)
+        if ends.tzinfo is None:
+            ends = ends.replace(tzinfo=timezone.utc)
+        else:
+            ends = ends.astimezone(timezone.utc)
+        remaining = max(target - recorded_pairs, 0)
+        if recorded_pairs >= target and target > 0:
+            execution_status = "recorded"
+        elif ends < now:
+            execution_status = "overdue"
+        elif recorded_pairs:
+            execution_status = "in_progress"
+        else:
+            execution_status = "scheduled"
+        if execution_status == "overdue":
+            overdue_pair_gaps += remaining
+            stage_gaps[schedule.stage_code] = stage_gaps.get(schedule.stage_code, 0) + remaining
+        blocks.append({
+            "schedule_id": schedule.id,
+            "order_id": order.id,
+            "order_number": order.order_number,
+            "order_item_id": item.id,
+            "stage_code": schedule.stage_code,
+            "workstation": workstation.name,
+            "department": workstation.department,
+            "starts_at": starts.isoformat(),
+            "ends_at": ends.isoformat(),
+            "target_pairs": target,
+            "pairs_with_stage_record": recorded_pairs,
+            "pairs_without_stage_record": remaining,
+            "recording_coverage_percent": round(recorded_pairs / target * 100, 1) if target else None,
+            "first_recorded_at": min(recorded_times).isoformat() if recorded_times else None,
+            "last_recorded_at": max(recorded_times).isoformat() if recorded_times else None,
+            "status": execution_status,
+        })
+
+    bottlenecks = [
+        {"stage_code": stage, "unrecorded_pair_stage_count": count}
+        for stage, count in sorted(stage_gaps.items(), key=lambda entry: (-entry[1], entry[0]))
+    ]
+    return {
+        "generated_at": now.isoformat(),
+        "scheduled_stage_blocks": len(blocks),
+        "overdue_stage_blocks": sum(1 for block in blocks if block["status"] == "overdue"),
+        "overdue_pair_stage_gaps": overdue_pair_gaps,
+        "blocks": blocks,
+        "bottlenecks": bottlenecks,
+        "interpretation": "Progress reflects pair-stage events recorded in Footflow. Missing records are not proof that physical work has not occurred.",
+    }
