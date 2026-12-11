@@ -81,6 +81,26 @@ def generate_pairs(order_id: str, db: Session = Depends(get_db), user: User = De
         db.refresh(pair)
     return created
 
+
+@router.get("/orders/{order_id}/pairs", response_model=list[PairResponse])
+def list_order_pairs(order_id: str, db: Session = Depends(get_db), user: User = Depends(require_roles(UserRole.admin, UserRole.factory_staff, UserRole.buyer))):
+    query = select(PairUnit).join(OrderItem).join(Order).where(Order.id == order_id).order_by(PairUnit.size, PairUnit.pair_code)
+    if user.role == UserRole.buyer:
+        buyer = db.scalar(select(Buyer).where(Buyer.user_id == user.id))
+        if buyer is None:
+            raise HTTPException(status_code=403, detail="Buyer profile is not linked to this account")
+        query = query.where(Order.buyer_id == buyer.id)
+    order_exists = db.scalar(select(Order.id).where(Order.id == order_id))
+    if order_exists is None:
+        raise HTTPException(status_code=404, detail="Order not found")
+    pairs = db.scalars(query).all()
+    if user.role == UserRole.buyer and not pairs:
+        # A buyer must not be able to distinguish another buyer's order from an unknown ID.
+        owned_order = db.scalar(select(Order.id).where(Order.id == order_id, Order.buyer_id == buyer.id))
+        if owned_order is None:
+            raise HTTPException(status_code=404, detail="Order not found")
+    return pairs
+
 @router.get("/pairs/{pair_code}", response_model=BuyerPairResponse)
 def get_pair_timeline(pair_code: str, db: Session = Depends(get_db), user: User = Depends(require_roles(UserRole.admin, UserRole.factory_staff, UserRole.buyer))):
     pair = _pair_for_user(db, pair_code, user)
