@@ -224,3 +224,10 @@ The factory/admin overview now includes a dedicated operations dashboard. It sum
 The scheduling API now exposes a factory-only capacity snapshot over a bounded date range of up to 31 days. It calculates available workstation slot-hours from active workstation parallel capacity and recurring weekday shifts, then compares those hours with scheduled blocks. Operator utilization compares assigned schedule hours with active operator shift-hours. Results include department-level breakdowns and blocks that have no assigned operator.
 
 The factory control tower displays a seven-day snapshot alongside existing order, pair and inventory indicators. These figures are planning utilization estimates derived from configured shifts and schedule allocations; they are not sensor-measured machine runtime, attendance, actual productive time or an automatic bottleneck diagnosis. Overnight shifts remain unsupported by the scheduling calendar.
+
+
+## Phase 1W — Production execution intelligence
+
+A factory-only endpoint at GET /api/v1/production/execution compares each scheduled workstation stage block with pair-level production events recorded for the same order item and stage. The response includes the pair count for the order item, the number of pairs with a matching stage record, recording coverage, overdue blocks, remaining pair-stage records, and stage-level attention counts.
+
+The factory control tower now displays these execution indicators together with the Phase 1V recurring-shift capacity snapshot. This is a comparison of schedule data with Footflow event records. Missing events do not prove that physical work has not happened, and a recorded event is not independent evidence of machine output, attendance, or quality. The endpoint currently considers active orders and schedule blocks marked scheduled; completed/cancelled orders and cancelled schedule blocks are excluded. It uses the server's UTC clock for overdue classification.
