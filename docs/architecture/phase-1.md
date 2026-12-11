@@ -26,9 +26,27 @@
 - Add automated tests for role restrictions and buyer isolation
 - Run Next.js lint and production build
 
-## Next increment — Phase 1C
-- Product catalogue CRUD
-- Buyer-facing product catalogue
-- Order submission for bulk and customized footwear
-- Size-wise quantity breakdown validation
-- Admin order review and approval workflow
+## Phase 1C — Implemented in repository
+- Product catalogue create, list, update and archive endpoints
+- Buyer-facing active product catalogue
+- Bulk and customized order submission endpoint
+- Size-wise quantity validation (breakdown must equal total pairs)
+- Buyer order list and detail endpoints with server-side buyer scoping
+- Admin/factory-staff order review endpoint
+- Factory approval requires a committed delivery date
+- Requested and committed delivery dates remain separate
+
+## Local verification still required for Phase 1C
+- Apply Alembic revisions against a fresh PostgreSQL database
+- Create admin and buyer accounts
+- Exercise product and order endpoints in Swagger UI
+- Verify buyer A cannot list or fetch buyer B's orders
+- Verify invalid size totals are rejected
+- Add automated API tests before production use
+
+## Next increment — Phase 1D
+- Pair-unit creation from approved order quantities
+- Unique pair codes and QR code generation
+- Production stages and configurable routing
+- Batch-level operation recording linked to individual pairs
+- Supervisor scan/update workflow and buyer-facing progress timeline
