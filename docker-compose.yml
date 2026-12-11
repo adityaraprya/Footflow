@@ -1,0 +1,21 @@
+services:
+  db:
+    image: postgres:16
+    container_name: footflow-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: footflow
+      POSTGRES_USER: footflow
+      POSTGRES_PASSWORD: change_me_local_only
+    ports:
+      - "5432:5432"
+    volumes:
+      - footflow_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U footflow -d footflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  footflow_pgdata:
