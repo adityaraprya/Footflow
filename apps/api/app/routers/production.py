@@ -1,0 +1,131 @@
+import io
+import json
+from uuid import uuid4
+
+import qrcode
+from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import StreamingResponse
+from sqlalchemy import select
+from sqlalchemy.orm import Session, selectinload
+
+from app.db import get_db
+from app.dependencies import require_roles
+from app.models import (
+    Buyer, Order, OrderItem, OrderStatus, PairStatus, PairUnit,
+    ProductionBatch, ProductionBatchPair, ProductionEvent, User, UserRole,
+)
+from app.routers.orders import buyer_for_user
+from app.schemas import (
+    BatchCreate, BatchResponse, BuyerPairResponse, PairEventCreate,
+    PairEventResponse, PairResponse,
+)
+
+router = APIRouter(prefix="/production", tags=["production"])
+FACTORY_ROLES = (UserRole.admin, UserRole.factory_staff)
+STANDARD_STAGES = ("material_preparation", "cutting", "skiving", "stitching", "lasting", "sole_attaching", "finishing", "quality_control", "packing", "dispatch")
+
+def _pair_for_user(db: Session, pair_code: str, user: User) -> PairUnit:
+    query = select(PairUnit).join(OrderItem).join(Order).where(PairUnit.pair_code == pair_code)
+    if user.role == UserRole.buyer:
+        buyer = db.scalar(select(Buyer).where(Buyer.user_id == user.id))
+        if buyer is None:
+            raise HTTPException(status_code=403, detail="Buyer profile is not linked to this account")
+        query = query.where(Order.buyer_id == buyer.id)
+    pair = db.scalar(query.options(selectinload(PairUnit.events)))
+    if pair is None:
+        raise HTTPException(status_code=404, detail="Pair not found")
+    return pair
+
+def _apply_status(pair: PairUnit, event_type: str) -> None:
+    if event_type == "quality_hold":
+        pair.status = PairStatus.quality_hold
+    elif event_type == "quality_pass":
+        pair.status = PairStatus.passed
+    elif event_type == "packed":
+        if pair.status not in (PairStatus.passed, PairStatus.packed):
+            raise HTTPException(status_code=409, detail="A pair must pass quality control before packing")
+        pair.status = PairStatus.packed
+    elif event_type == "dispatched":
+        if pair.status != PairStatus.packed:
+            raise HTTPException(status_code=409, detail="A pair must be packed before dispatch")
+        pair.status = PairStatus.dispatched
+    elif event_type in ("stage_update", "rework"):
+        if pair.status not in (PairStatus.quality_hold, PairStatus.packed, PairStatus.dispatched):
+            pair.status = PairStatus.in_production
+
+@router.post("/orders/{order_id}/generate-pairs", response_model=list[PairResponse])
+def generate_pairs(order_id: str, db: Session = Depends(get_db), user: User = Depends(require_roles(*FACTORY_ROLES))):
+    order = db.scalar(select(Order).where(Order.id == order_id).options(selectinload(Order.items).selectinload(OrderItem.pairs)))
+    if order is None:
+        raise HTTPException(status_code=404, detail="Order not found")
+    if order.status not in (OrderStatus.approved, OrderStatus.in_production):
+        raise HTTPException(status_code=409, detail="Pairs can only be generated for an approved order")
+    existing = [pair for item in order.items for pair in item.pairs]
+    expected = sum(item.quantity_pairs for item in order.items)
+    if existing:
+        if len(existing) == expected:
+            return existing
+        raise HTTPException(status_code=409, detail="Partial pair generation detected; contact an administrator")
+    created = []
+    for item in order.items:
+        sizes = json.loads(item.size_breakdown_json or "{}")
+        if sum(sizes.values()) != item.quantity_pairs or any(int(qty) <= 0 for qty in sizes.values()):
+            raise HTTPException(status_code=409, detail=f"Invalid size breakdown on order item {item.id}")
+        for size, quantity in sizes.items():
+            for _ in range(quantity):
+                created.append(PairUnit(order_item_id=item.id, pair_code=f"FFP-{uuid4().hex[:12].upper()}", size=str(size), status=PairStatus.not_started))
+    db.add_all(created)
+    order.status = OrderStatus.in_production
+    db.commit()
+    for pair in created:
+        db.refresh(pair)
+    return created
+
+@router.get("/pairs/{pair_code}", response_model=BuyerPairResponse)
+def get_pair_timeline(pair_code: str, db: Session = Depends(get_db), user: User = Depends(require_roles(UserRole.admin, UserRole.factory_staff, UserRole.buyer))):
+    pair = _pair_for_user(db, pair_code, user)
+    events = sorted(pair.events, key=lambda event: event.occurred_at)
+    return BuyerPairResponse(pair_code=pair.pair_code, size=pair.size, status=pair.status.value, events=[
+        PairEventResponse(id=e.id, stage=e.stage, event_type=e.event_type, result=e.result, occurred_at=e.occurred_at) for e in events
+    ])
+
+@router.post("/pairs/{pair_code}/events", response_model=PairEventResponse, status_code=status.HTTP_201_CREATED)
+def record_pair_event(pair_code: str, payload: PairEventCreate, db: Session = Depends(get_db), user: User = Depends(require_roles(*FACTORY_ROLES))):
+    if payload.stage not in STANDARD_STAGES:
+        raise HTTPException(status_code=422, detail=f"Unknown stage. Allowed stages: {', '.join(STANDARD_STAGES)}")
+    pair = _pair_for_user(db, pair_code, user)
+    _apply_status(pair, payload.event_type)
+    event = ProductionEvent(pair_id=pair.id, stage=payload.stage, event_type=payload.event_type, result=payload.result, notes=payload.notes, recorded_by=user.id)
+    db.add(event)
+    db.commit()
+    db.refresh(event)
+    return event
+
+@router.post("/batches", response_model=BatchResponse, status_code=status.HTTP_201_CREATED)
+def record_batch(payload: BatchCreate, db: Session = Depends(get_db), user: User = Depends(require_roles(*FACTORY_ROLES))):
+    if payload.stage not in STANDARD_STAGES:
+        raise HTTPException(status_code=422, detail=f"Unknown stage. Allowed stages: {', '.join(STANDARD_STAGES)}")
+    if len(set(payload.pair_ids)) != len(payload.pair_ids):
+        raise HTTPException(status_code=422, detail="Duplicate pair IDs are not allowed")
+    pairs = db.scalars(select(PairUnit).where(PairUnit.id.in_(payload.pair_ids))).all()
+    if len(pairs) != len(payload.pair_ids):
+        raise HTTPException(status_code=404, detail="One or more pairs were not found")
+    batch = ProductionBatch(batch_code=f"FFB-{uuid4().hex[:10].upper()}", stage=payload.stage, notes=payload.notes, recorded_by=user.id)
+    db.add(batch)
+    db.flush()
+    for pair in pairs:
+        _apply_status(pair, "stage_update")
+        db.add(ProductionBatchPair(batch_id=batch.id, pair_id=pair.id))
+        db.add(ProductionEvent(pair_id=pair.id, batch_id=batch.id, stage=payload.stage, event_type="stage_update", notes=payload.notes, recorded_by=user.id))
+    db.commit()
+    db.refresh(batch)
+    return BatchResponse(id=batch.id, batch_code=batch.batch_code, stage=batch.stage, status=batch.status, pair_count=len(pairs), occurred_at=batch.occurred_at)
+
+@router.get("/qr/{pair_code}")
+def pair_qr(pair_code: str, db: Session = Depends(get_db), user: User = Depends(require_roles(*FACTORY_ROLES))):
+    pair = _pair_for_user(db, pair_code, user)
+    image = qrcode.make(pair.pair_code)
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    buffer.seek(0)
+    return StreamingResponse(buffer, media_type="image/png", headers={"Content-Disposition": f'inline; filename="{pair.pair_code}.png"'})
