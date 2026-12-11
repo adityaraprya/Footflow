@@ -144,7 +144,7 @@ def _order_report(db: Session, order: Order) -> dict:
         "revenue": float(total_revenue) if not missing_price_items else None,
         "estimated_total_cost": float(total_estimated),
         "actual_known_cost": float(total_actual_known),
-        "actual_cost_complete": unpriced_qty == 0 and unissued_required_qty == 0,
+        "material_cost_complete": unpriced_qty == 0 and unissued_required_qty == 0,
         "unpriced_material_issue_quantity": float(unpriced_qty),
         "unissued_required_material_quantity": float(unissued_required_qty),
         "gross_profit_on_known_cost": float(total_revenue - total_actual_known) if not missing_price_items else None,
@@ -239,7 +239,7 @@ def profitability(db: Session = Depends(get_db), user: User = Depends(require_ro
         "pairs": report["total_pairs"], "revenue": report["revenue"],
         "estimated_cost": report["estimated_total_cost"],
         "actual_known_cost": report["actual_known_cost"],
-        "actual_cost_complete": report["actual_cost_complete"],
+        "material_cost_complete": report["material_cost_complete"],
         "gross_profit": report["gross_profit_on_known_cost"],
         "gross_margin_percent": report["gross_margin_percent_on_known_cost"],
     } for report in reports]
