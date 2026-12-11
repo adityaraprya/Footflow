@@ -152,3 +152,10 @@ The workbench uses existing catalogue products and inventory materials. It does 
 Added workstation, operator, weekly shift and schedule allocation records. Factory users can register workstations with parallel capacity, register operators by skill department, configure weekday shift windows and allocate product routing stages against production plans. The API rejects allocations outside the plan window or shift, over-capacity workstation overlaps, operator double-booking and department mismatches. Configure `FACTORY_TIMEZONE` to match the actual factory location.
 
 The scheduling workbench is available as a factory-only tab. It is a constraint-checked allocation tool, not an automatic optimizer: it does not yet sequence all route stages, split work by pair quantity, forecast bottlenecks, or reschedule automatically. Overnight shifts and PostgreSQL concurrency integration validation remain outstanding.
+
+
+### Phase 1M — Quality control and defect management
+
+Added product-specific QC checklist templates, pair-level inspection records, checklist results, structured defect records, corrective-work resolution and quality metrics. The QC gate transitions an eligible pair to passed or quality hold; held pairs require a successful reinspection before packing. The factory quality workbench supports checklist setup, inspection entry, defect recording and pair inspection history.
+
+Metrics include first-pass yield, calculated as the share of inspected pairs whose earliest recorded inspection passed. The feature is an operational foundation: configurable defect codes by factory, photo evidence, calibration controls, independent QC sign-off, scrap disposition and buyer-facing quality certificates are not yet implemented.
