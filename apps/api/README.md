@@ -98,3 +98,16 @@ The initial increment supports supplier attribution on receipts but does not yet
 ## Factory inventory workbench (Phase 1H)
 
 The factory web workspace exposes an Inventory tab for admin and factory-staff users. It provides material and supplier creation, receipt entry, stock-level visibility, low-stock flags, order-level reservations, partial issue and reservation release. The buyer workspace does not render this tab. The reservation form accepts an order UUID; material quantities are manually planned in this increment.
+
+
+## Automated API tests
+
+Install the development test dependencies from `requirements.txt`, then run from `apps/api`:
+
+```bash
+python -m pytest -q
+```
+
+The test suite uses an isolated in-memory SQLite database and covers buyer order isolation, buyer denial from factory inventory, inventory receipt/reservation/partial issue arithmetic, and production QC/packing/dispatch status gates. The GitHub Actions workflow runs this suite and the frontend lint/build checks.
+
+SQLite coverage is not a substitute for PostgreSQL-specific migration and row-lock/concurrency tests. Those checks remain required before production deployment.
