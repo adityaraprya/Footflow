@@ -93,3 +93,45 @@ class OrderReview(BaseModel):
     status: str = Field(pattern="^(approved|rejected|under_review)$")
     committed_delivery_date: datetime | None = None
     review_note: str | None = Field(default=None, max_length=2000)
+
+
+class PairResponse(BaseModel):
+    id: str
+    pair_code: str
+    size: str
+    status: str
+    created_at: datetime
+    model_config = ConfigDict(from_attributes=True)
+
+class PairEventCreate(BaseModel):
+    stage: str = Field(min_length=2, max_length=80)
+    event_type: str = Field(default="stage_update", pattern="^(stage_update|quality_hold|quality_pass|rework|packed|dispatched)$")
+    result: str | None = Field(default=None, max_length=80)
+    notes: str | None = Field(default=None, max_length=2000)
+
+class PairEventResponse(BaseModel):
+    id: str
+    stage: str
+    event_type: str
+    result: str | None
+    occurred_at: datetime
+    model_config = ConfigDict(from_attributes=True)
+
+class BatchCreate(BaseModel):
+    stage: str = Field(min_length=2, max_length=80)
+    pair_ids: list[str] = Field(min_length=1, max_length=1000)
+    notes: str | None = Field(default=None, max_length=2000)
+
+class BatchResponse(BaseModel):
+    id: str
+    batch_code: str
+    stage: str
+    status: str
+    pair_count: int
+    occurred_at: datetime
+
+class BuyerPairResponse(BaseModel):
+    pair_code: str
+    size: str
+    status: str
+    events: list[PairEventResponse]
