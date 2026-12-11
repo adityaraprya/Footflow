@@ -69,7 +69,7 @@ def test_factory_schedule_enforces_shift_workstation_and_operator_conflicts(
     }).json()
     operator_conflict = client.post("/api/v1/scheduling/schedule", headers=headers, json={
         "production_plan_id": plan.id, "workstation_id": second_ws["id"], "operator_id": operator_id,
-        "stage_code": "cutting", "starts_at": "2027-01-05T10:00:00Z", "ends_at": "2027-01-05T12:00:00Z",
+        "stage_code": "cutting", "starts_at": "2027-01-05T11:30:00Z", "ends_at": "2027-01-05T12:00:00Z",
     })
     assert operator_conflict.status_code == 409
 
