@@ -138,3 +138,10 @@ The CI workflow is committed, but its first GitHub Actions run must complete bef
 The API now supports product-specific ordered production stages, estimated minutes per pair, bill-of-materials lines, wastage-aware order material calculations, estimated labor totals, and manually scheduled order-item production plans. Factory-only planning endpoints require approved/in-production orders. See the API README for endpoint details.
 
 Planning tests cover BOM/wastage arithmetic, labor estimates, plan creation, duplicate plan prevention and buyer access denial. The frontend planning workbench, automatic material reservations, finite-capacity scheduling, workstation/operator assignment and shift calendars remain future work. CI status is pending.
+
+
+### Phase 1K — Production planning workbench
+
+The factory workspace now includes a production planning tab connected to the Phase 1J planning API. Factory users can configure ordered product routing stages and bill-of-material lines, select approved or in-production orders, review material requirements including BOM wastage and estimated labour, and create/list order-item production plans with a shared manual date window.
+
+The workbench uses existing catalogue products and inventory materials. It does not claim finite-capacity scheduling, machine/operator assignment, automatic stock reservation, or live rescheduling.
