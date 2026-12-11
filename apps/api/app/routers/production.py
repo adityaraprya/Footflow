@@ -14,7 +14,8 @@ from app.dependencies import require_roles
 from app.models import (
     Buyer, Order, OrderItem, OrderStatus, PairStatus, PairUnit,
     ProductionBatch, ProductionBatchPair, ProductionEvent, ProductionPlan,
-    Material, PairDefect, QualityInspection, Shipment, ShipmentPair, ShipmentTrackingEvent,\n    StockMovement, Workstation, WorkstationSchedule, User, UserRole,
+    Material, PairDefect, QualityInspection, Shipment, ShipmentPair, ShipmentTrackingEvent,
+    StockMovement, Workstation, WorkstationSchedule, User, UserRole,
 )
 from app.routers.orders import buyer_for_user
 from app.schemas import (
@@ -81,7 +82,8 @@ def _validate_stage_progression(db: Session, pair: PairUnit, stage: str) -> None
         last_index = max(STANDARD_STAGES.index(value) for value in previous if value in STANDARD_STAGES)
         if STANDARD_STAGES.index(stage) < last_index:
             raise HTTPException(status_code=409, detail="Production stage cannot move backwards; record rework through quality control")
-\n@router.post("/orders/{order_id}/generate-pairs", response_model=list[PairResponse])
+
+@router.post("/orders/{order_id}/generate-pairs", response_model=list[PairResponse])
 def generate_pairs(order_id: str, db: Session = Depends(get_db), user: User = Depends(require_roles(*FACTORY_ROLES))):
     order = db.scalar(select(Order).where(Order.id == order_id).with_for_update().options(selectinload(Order.items).selectinload(OrderItem.pairs)))
     if order is None:
