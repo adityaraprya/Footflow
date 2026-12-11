@@ -145,3 +145,10 @@ Planning tests cover BOM/wastage arithmetic, labor estimates, plan creation, dup
 The factory workspace now includes a production planning tab connected to the Phase 1J planning API. Factory users can configure ordered product routing stages and bill-of-material lines, select approved or in-production orders, review material requirements including BOM wastage and estimated labour, and create/list order-item production plans with a shared manual date window.
 
 The workbench uses existing catalogue products and inventory materials. It does not claim finite-capacity scheduling, machine/operator assignment, automatic stock reservation, or live rescheduling.
+
+
+### Phase 1L — Factory scheduling engine
+
+Added workstation, operator, weekly shift and schedule allocation records. Factory users can register workstations with parallel capacity, register operators by skill department, configure weekday shift windows and allocate product routing stages against production plans. The API rejects allocations outside the plan window or shift, over-capacity workstation overlaps, operator double-booking and department mismatches. Configure `FACTORY_TIMEZONE` to match the actual factory location.
+
+The scheduling workbench is available as a factory-only tab. It is a constraint-checked allocation tool, not an automatic optimizer: it does not yet sequence all route stages, split work by pair quantity, forecast bottlenecks, or reschedule automatically. Overnight shifts and PostgreSQL concurrency integration validation remain outstanding.
