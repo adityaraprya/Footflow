@@ -2,49 +2,65 @@
 
 A single-factory leather footwear manufacturing platform for multi-buyer order intake, production operations, and individual-pair traceability.
 
-## Phase 1 foundation
-- Next.js responsive web application (buyer portal and factory workspace)
-- FastAPI backend
-- PostgreSQL database
-- Initial domain model for buyers, products, orders, order items, pair units, and production events
-- Docker Compose for local PostgreSQL
+## Product decisions
+- Single manufacturing facility for the initial release.
+- Multiple buyer accounts with strict buyer-level data isolation.
+- Bulk and customized footwear orders.
+- Unique QR identity and traceability for every physical pair.
+- Responsive web experience for buyers and factory teams; PWA/mobile enhancements follow.
+- Requested delivery date is separate from the factory-committed delivery date.
 
-## Architecture decisions
-1. One factory in the initial release.
-2. Buyers have separate accounts and may only access their own orders.
-3. Every physical pair receives a unique, immutable pair code and QR identity.
-4. Production history is event-based and auditable.
-5. Bulk component operations can be recorded against a batch and associated with pair units.
-6. The responsive web app is the initial mobile experience; native apps can follow.
-7. Requested delivery date and factory-committed delivery date are separate.
-8. Production routing is configurable by product.
+## Current implementation
+### Phase 1A — Foundation
+- Next.js + TypeScript web application shell
+- FastAPI backend and health endpoint
+- PostgreSQL Docker Compose service
+- Initial SQLAlchemy domain models
+
+### Phase 1B — Authentication and buyer foundation
+- User roles: admin, buyer, factory_staff
+- Argon2 password hashing
+- JWT bearer authentication
+- Authenticated account endpoint
+- Admin-only buyer account creation
+- Buyer self-profile endpoint
+- Admin/factory-staff buyer directory endpoint
+- Alembic migration setup and initial schema revision
+- CLI for creating the first administrator
+
+> The dashboard still contains clearly labelled sample metrics. Live order and production data are not connected yet. Authentication and buyer APIs are implemented as code but have not been run against a live database in this development session.
 
 ## Repository
 - `apps/web` — Next.js + TypeScript frontend
-- `apps/api` — FastAPI backend
+- `apps/api` — FastAPI backend, models, auth and buyer routes
+- `apps/api/migrations` — Alembic migrations
 - `docs/architecture` — architecture decisions and roadmap
 - `docker-compose.yml` — local PostgreSQL
 
 ## Run locally
 
-### Database
+### 1. Start PostgreSQL
 From the repository root:
 ```bash
 docker compose up -d db
 ```
 
-### API
+### 2. Configure and run the API
 ```bash
 cd apps/api
 python -m venv .venv
 # Windows: .venv\\Scripts\\activate
 # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
+# Copy .env.example to .env and set JWT_SECRET_KEY to a long random value.
+alembic upgrade head
+python -m scripts.create_admin
 uvicorn app.main:app --reload
 ```
 API: http://localhost:8000 — docs: http://localhost:8000/docs
 
-### Web
+### 3. Run the web application
+In a second terminal:
 ```bash
 cd apps/web
 npm install
@@ -52,4 +68,12 @@ npm run dev
 ```
 Web: http://localhost:3000
 
-> The initial dashboard uses clearly labelled sample data. Do not use it as live factory reporting until authentication, authorization, and database integration are implemented.
+## Initial API endpoints
+- `POST /api/v1/auth/login`
+- `GET /api/v1/auth/me`
+- `POST /api/v1/buyers` (admin only)
+- `GET /api/v1/buyers/me` (buyer only)
+- `GET /api/v1/buyers` (admin/factory staff)
+
+## Security before production
+Set a unique production JWT secret, enforce HTTPS, configure exact frontend origins, add rate limiting and monitoring, back up PostgreSQL, and verify authorization tests before inviting real buyers.
