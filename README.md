@@ -202,3 +202,8 @@ Production pair generation now locks the parent order while checking and creatin
 ## Phase 1S — End-to-end lifecycle acceptance
 
 Added an API-level acceptance test that submits an order as a buyer, approves it as factory staff, generates individually tracked pairs, configures and passes product QC, packs the pairs, dispatches a shipment, exposes shipment tracking to the buyer, records delivery, and verifies the order reaches completed status. This validates the connected application workflow against the test database. It is not a browser-based UI test, external courier integration test, or PostgreSQL multi-session concurrency test.
+
+
+## Phase 1T — Factory operations control tower
+
+The factory/admin overview now includes a dedicated operations dashboard. It summarizes orders awaiting review, active orders, generated pair records, and active orders past their committed delivery dates. It loads pair-level status distributions from the production API and lists priority orders with their committed dates. The dashboard is read-only and refreshable; it does not fabricate inventory shortage, operator utilization, workstation capacity, or shift metrics. Those require dedicated data-backed endpoints and are explicitly deferred.
