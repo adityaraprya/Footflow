@@ -131,3 +131,10 @@ The order reservation form currently accepts the approved order UUID. Material r
 Added API tests for buyer data isolation, factory-only inventory access, inventory receipt/reservation/partial-issue arithmetic, production QC gates, pair status progression and timeline retrieval. GitHub Actions now runs the API suite on SQLite and runs frontend ESLint plus a Next.js production build on pushes and pull requests to `main`.
 
 The CI workflow is committed, but its first GitHub Actions run must complete before the project can be described as passing CI. SQLite tests do not replace PostgreSQL migration, locking and concurrency validation.
+
+
+### Phase 1J — Product routing and production planning
+
+The API now supports product-specific ordered production stages, estimated minutes per pair, bill-of-materials lines, wastage-aware order material calculations, estimated labor totals, and manually scheduled order-item production plans. Factory-only planning endpoints require approved/in-production orders. See the API README for endpoint details.
+
+Planning tests cover BOM/wastage arithmetic, labor estimates, plan creation, duplicate plan prevention and buyer access denial. The frontend planning workbench, automatic material reservations, finite-capacity scheduling, workstation/operator assignment and shift calendars remain future work. CI status is pending.
