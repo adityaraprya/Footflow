@@ -136,3 +136,108 @@ class BuyerPairResponse(BaseModel):
     size: str
     status: str
     events: list[PairEventResponse]
+
+
+class MaterialCreate(BaseModel):
+    sku: str = Field(min_length=2, max_length=80)
+    name: str = Field(min_length=2, max_length=200)
+    category: str = Field(pattern="^(leather|sole|adhesive|thread|accessory|packaging|other)$")
+    unit: str = Field(min_length=1, max_length=20)
+    leather_type: str | None = Field(default=None, max_length=100)
+    colour: str | None = Field(default=None, max_length=80)
+    grade: str | None = Field(default=None, max_length=40)
+    reorder_level: float = Field(default=0, ge=0)
+
+
+class MaterialResponse(BaseModel):
+    id: str
+    sku: str
+    name: str
+    category: str
+    unit: str
+    leather_type: str | None
+    colour: str | None
+    grade: str | None
+    reorder_level: float
+    is_active: bool
+    model_config = ConfigDict(from_attributes=True)
+
+
+class SupplierCreate(BaseModel):
+    name: str = Field(min_length=2, max_length=200)
+    contact_name: str | None = Field(default=None, max_length=160)
+    email: EmailStr | None = None
+    phone: str | None = Field(default=None, max_length=30)
+    address: str | None = Field(default=None, max_length=2000)
+
+
+class SupplierResponse(BaseModel):
+    id: str
+    name: str
+    contact_name: str | None
+    email: EmailStr | None
+    phone: str | None
+    address: str | None
+    is_active: bool
+    model_config = ConfigDict(from_attributes=True)
+
+
+class StockReceiptCreate(BaseModel):
+    material_id: str
+    quantity: float = Field(gt=0, le=100000000)
+    unit_cost: float | None = Field(default=None, ge=0)
+    supplier_id: str | None = None
+    reference: str | None = Field(default=None, max_length=120)
+    notes: str | None = Field(default=None, max_length=2000)
+
+
+class MaterialReservationCreate(BaseModel):
+    material_id: str
+    order_id: str
+    quantity: float = Field(gt=0, le=100000000)
+    notes: str | None = Field(default=None, max_length=2000)
+
+
+class MaterialIssueCreate(BaseModel):
+    reservation_id: str
+    quantity: float = Field(gt=0, le=100000000)
+    reference: str | None = Field(default=None, max_length=120)
+    notes: str | None = Field(default=None, max_length=2000)
+
+
+class ReservationResponse(BaseModel):
+    id: str
+    material_id: str
+    order_id: str
+    quantity: float
+    issued_quantity: float
+    status: str
+    notes: str | None
+    model_config = ConfigDict(from_attributes=True)
+
+
+class StockLevelResponse(BaseModel):
+    material_id: str
+    sku: str
+    name: str
+    category: str
+    unit: str
+    on_hand: float
+    reserved: float
+    available: float
+    reorder_level: float
+    low_stock: bool
+
+
+class StockMovementResponse(BaseModel):
+    id: str
+    material_id: str
+    movement_type: str
+    quantity_delta: float
+    unit_cost: float | None
+    supplier_id: str | None
+    order_id: str | None
+    reference: str | None
+    notes: str | None
+    created_at: datetime
+    model_config = ConfigDict(from_attributes=True)
