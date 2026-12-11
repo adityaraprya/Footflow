@@ -166,3 +166,10 @@ Metrics include first-pass yield, calculated as the share of inspected pairs who
 Added outbound shipment records with pair-level allocation, carrier and tracking references, dispatch events, delivery tracking history and buyer-scoped shipment visibility. Only QC-passed and packed pairs can be dispatched, and each pair can be allocated to one shipment. Partial shipments are supported. Orders become completed only when every generated pair has been shipped and all shipments are marked delivered. The factory workspace creates dispatches and records tracking updates; buyers can view their own shipment details and event history.
 
 Carrier API integration, freight calculation, printable delivery challans/invoices, carton weight/dimensions, proof-of-delivery documents, returns and RTO workflows remain future increments.
+
+
+### Phase 1O — Procurement and supplier management
+
+Added supplier quotation capture with material-level prices, minimum order quantities and lead times; draft purchase orders with quotation validation; admin-only PO approval/rejection; partial/full goods receipt notes; accepted/rejected quantity recording; and supplier performance summaries. Accepted quantities post directly to the existing stock movement ledger using the approved PO unit cost. Rejected quantities remain recorded but do not increase available inventory. Goods cannot be received against draft or rejected purchase orders, and over-receipt is blocked.
+
+Supplier email/RFQ dispatch, multi-currency and tax handling, invoice matching, payments, supplier returns, supplier self-service and automated replenishment remain future work.
