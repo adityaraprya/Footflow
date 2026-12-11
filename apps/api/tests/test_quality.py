@@ -18,7 +18,8 @@ def _pair_and_product(db_session, make_buyer, make_order, staff, client, auth_he
     )
     assert generated.status_code == 200
     pair = generated.json()[0]
-    started = client.post(f"/api/v1/production/pairs/{pair[\"pair_code\"]}/events", headers=headers, json={"stage": "cutting", "event_type": "stage_update"})
+    pair_code = pair["pair_code"]
+    started = client.post(f"/api/v1/production/pairs/{pair_code}/events", headers=headers, json={"stage": "cutting", "event_type": "stage_update"})
     assert started.status_code == 201
     return product, pair, headers
 
@@ -102,10 +103,6 @@ def test_failed_inspection_records_defect_and_reinspection_can_pass(
 
 
 def test_buyer_cannot_manage_quality_records(client, db_session, make_user, make_buyer, make_order, auth_header):
-    staff = make_user(UserRole.factory_staff)
-    buyer_user, buyer = make_buyer("quality-buyer-denied")
-    order = make_order(buyer, OrderStatus.approved)
-    order.items[0].product_id = "unknown-product"
-    db_session.commit()
+    buyer_user, _ = make_buyer("quality-buyer-denied")
     response = client.get("/api/v1/quality/metrics", headers=auth_header(buyer_user))
     assert response.status_code == 403
