@@ -101,3 +101,10 @@ The Next.js web app now includes a sign-in screen, role-aware workspace, live or
 Configure `apps/web/.env.local` from `.env.example` and set `NEXT_PUBLIC_API_BASE_URL` to the API origin. Configure the API's `CORS_ORIGINS` as a comma-separated allowlist of exact frontend origins. The frontend keeps the access token in in-memory React state; a page reload requires signing in again.
 
 **Validation status:** committed but not yet run through a local Next.js build, lint, API integration test, or browser-based end-to-end test. This is an initial operational UI, not a production-ready release.
+
+
+### Phase 1F — Factory production workbench
+
+The web workspace now has a factory queue, pair generation and selection, batch updates, per-pair event entry, authenticated QR image display, and a scanner-input station for keyboard-wedge QR scanners. Buyers can view their own pair codes and production timelines. The API includes order-scoped pair listing and stage checks for QC, packing, and dispatch.
+
+Camera scanning, detailed QC, inventory consumption, dispatch documentation, and end-to-end validation remain outstanding.
