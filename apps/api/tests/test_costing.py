@@ -43,7 +43,7 @@ def test_order_costing_estimates_actual_cost_and_margin(
 
     reservation = client.post(
         "/api/v1/inventory/reservations", headers=auth_header(staff),
-        json={"material_id": material.id, "order_id": order.id, "quantity": 2},
+        json={"material_id": material.id, "order_id": order.id, "quantity": 2.2},
     )
     assert reservation.status_code == 201, reservation.text
     issue = client.post(
@@ -74,16 +74,16 @@ def test_order_costing_estimates_actual_cost_and_margin(
     assert report.status_code == 200, report.text
     data = report.json()
     assert data["estimated_total_cost"] == 1243
-    assert data["actual_known_cost"] == 638
+    assert data["actual_known_cost"] == 641
     assert data["revenue"] == 2000
-    assert data["gross_profit_on_known_cost"] == 1362
-    assert data["gross_margin_percent_on_known_cost"] == 68.1
+    assert data["gross_profit_on_known_cost"] == 1359
+    assert data["gross_margin_percent_on_known_cost"] == 67.95
     assert data["actual_cost_complete"] is True
 
     rows = client.get("/api/v1/costing/profitability", headers=auth_header(staff))
     assert rows.status_code == 200
     row = next(item for item in rows.json() if item["order_id"] == order.id)
-    assert row["gross_profit"] == 1362
+    assert row["gross_profit"] == 1359
 
 
 def test_costing_admin_controls_and_buyer_denial(
