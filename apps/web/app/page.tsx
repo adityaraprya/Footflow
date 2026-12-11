@@ -45,7 +45,8 @@ export default function Home() {
   const [stage, setStage] = useState("cutting");
   const [eventType, setEventType] = useState("stage_update");
   const [pairCodeInput, setPairCodeInput] = useState("");
-  const [timeline, setTimeline] = useState<PairTimeline | null>(null);\n  const [traceability, setTraceability] = useState<PairTraceability | null>(null);
+  const [timeline, setTimeline] = useState<PairTimeline | null>(null);
+  const [traceability, setTraceability] = useState<PairTraceability | null>(null);
   const [batchNotes, setBatchNotes] = useState("");
   const [qrImageUrl, setQrImageUrl] = useState("");
   const [loading, setLoading] = useState(false);
