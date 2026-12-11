@@ -78,7 +78,7 @@ def test_order_costing_estimates_actual_cost_and_margin(
     assert data["revenue"] == 2000
     assert data["gross_profit_on_known_cost"] == 1359
     assert data["gross_margin_percent_on_known_cost"] == 67.95
-    assert data["actual_cost_complete"] is True
+    assert data["material_cost_complete"] is True
 
     rows = client.get("/api/v1/costing/profitability", headers=auth_header(staff))
     assert rows.status_code == 200
