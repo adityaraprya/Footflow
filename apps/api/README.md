@@ -167,3 +167,22 @@ Factory and buyer:
 Shipment creation requires every pair to be in packed status. Each physical pair can be allocated to one shipment only. Dispatch updates pair status and appends a production event. Orders remain partially dispatched while any pairs remain unshipped or undelivered; an order becomes completed only after all generated pairs are allocated to shipments and every shipment is marked delivered. Delivery events close the shipment to further updates. Tracking history is append-only through the API.
 
 This phase records shipment and delivery status; it does not integrate carrier APIs, calculate freight, generate printable challan/invoice PDFs, manage carton dimensions/weights, collect proof-of-delivery signatures or support returns/RTO.
+
+
+## Procurement and supplier management (Phase 1O)
+
+Factory roles:
+- `POST /api/v1/procurement/quotations` — record supplier quotation headers and material price/MOQ/lead-time lines.
+- `GET /api/v1/procurement/quotations` — list quotations.
+- `POST /api/v1/procurement/purchase-orders` — create a draft PO, optionally tied to a supplier quotation.
+- `GET /api/v1/procurement/purchase-orders` and `GET /api/v1/procurement/purchase-orders/{po_id}` — list and inspect POs.
+- `POST /api/v1/procurement/purchase-orders/{po_id}/receipts` — post partial/full goods receipts against approved POs.
+- `GET /api/v1/procurement/goods-receipts` — GRN register.
+- `GET /api/v1/procurement/supplier-performance` — PO value, received and rejected quantity and rejection-rate summary.
+
+Admin only:
+- `POST /api/v1/procurement/purchase-orders/{po_id}/approval` — approve or reject a draft PO.
+
+A PO linked to a quotation must use the same supplier, quoted material and quoted unit price, and meet the quoted minimum order quantity. Only approved POs can receive goods. Receipt quantities cannot exceed the remaining ordered quantity. Accepted goods create positive inventory ledger movements at the PO unit price; rejected goods are recorded in the GRN but do not enter stock. Partial receipts remain open until all ordered quantities have been accounted for. Supplier performance is based on recorded PO/GRN history.
+
+The current quotation form records one material line per quotation submission. This phase does not include email/RFQ dispatch, multi-currency or tax calculations, invoice matching, payment execution, returns to supplier, supplier portal access or automatic reordering.
