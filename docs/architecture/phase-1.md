@@ -203,3 +203,8 @@ The Alembic history contained two independent revision branches: inventory-led c
 ## Phase 1R — Transaction integrity hardening
 
 Production pair generation now locks the parent order while checking and creating pair units, preventing concurrent requests from independently generating the same order's pairs. Pair event updates and batch pair transitions lock the affected pair rows. Shipment creation locks the parent order and pair rows in a stable order while allocating pairs, complementing the database uniqueness constraint on shipment-pair allocation. These locks are effective on PostgreSQL; SQLite tests verify business behavior but do not emulate PostgreSQL row-level locking. Dedicated multi-session PostgreSQL concurrency tests and load tests remain a release gate.
+
+
+## Phase 1T — Factory operations control tower
+
+The factory/admin overview now includes a dedicated operations dashboard. It summarizes orders awaiting review, active orders, generated pair records, and active orders past their committed delivery dates. It loads pair-level status distributions from the production API and lists priority orders with their committed dates. The dashboard is read-only and refreshable; it does not fabricate inventory shortage, operator utilization, workstation capacity, or shift metrics. Those require dedicated data-backed endpoints and are explicitly deferred.
