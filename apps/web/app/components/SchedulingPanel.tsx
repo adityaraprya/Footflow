@@ -13,6 +13,7 @@ const inputClass = "mt-1 block w-full rounded-lg border border-slate-300 px-3 py
 
 export default function SchedulingPanel({ token, orders }: { token: string; orders: Order[] }) {
   const [workstations, setWorkstations] = useState<Workstation[]>([]);
+  const [factoryTimezone, setFactoryTimezone] = useState("Asia/Kolkata");
   const [operators, setOperators] = useState<Operator[]>([]);
   const [shifts, setShifts] = useState<Shift[]>([]);
   const [schedule, setSchedule] = useState<Schedule[]>([]);
@@ -138,7 +139,7 @@ export default function SchedulingPanel({ token, orders }: { token: string; orde
     </article>
     <article className="rounded-xl border border-slate-200 bg-white p-5">
       <div className="flex items-center justify-between gap-3"><h3 className="font-semibold">Scheduled work</h3><button onClick={() => refresh().catch(e => setError(e.message))} className="text-sm font-medium text-blue-700">Refresh</button></div>
-      <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[720px] text-left text-sm"><thead className="text-xs text-slate-500"><tr><th className="py-2">Stage</th><th>Workstation</th><th>Operator</th><th>Start</th><th>End</th><th>Status</th></tr></thead><tbody>{schedule.map(s => <tr key={s.id} className="border-t border-slate-100"><td className="py-3">{s.stage_code}</td><td>{workstations.find(w => w.id === s.workstation_id)?.code || s.workstation_id.slice(0, 8)}</td><td>{operators.find(o => o.id === s.operator_id)?.full_name || "Unassigned"}</td><td>{new Date(s.starts_at).toLocaleString()}</td><td>{new Date(s.ends_at).toLocaleString()}</td><td className="capitalize">{s.status}</td></tr>)}</tbody></table>{!schedule.length && <p className="py-5 text-center text-sm text-slate-500">No schedule allocations yet.</p>}</div>
+      <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[720px] text-left text-sm"><thead className="text-xs text-slate-500"><tr><th className="py-2">Stage</th><th>Workstation</th><th>Operator</th><th>Start</th><th>End</th><th>Status</th></tr></thead><tbody>{schedule.map(s => <tr key={s.id} className="border-t border-slate-100"><td className="py-3">{s.stage_code}</td><td>{workstations.find(w => w.id === s.workstation_id)?.code || s.workstation_id.slice(0, 8)}</td><td>{operators.find(o => o.id === s.operator_id)?.full_name || "Unassigned"}</td><td>{new Date(s.starts_at).toLocaleString(undefined, { timeZone: factoryTimezone })}</td><td>{new Date(s.ends_at).toLocaleString(undefined, { timeZone: factoryTimezone })}</td><td className="capitalize">{s.status}</td></tr>)}</tbody></table>{!schedule.length && <p className="py-5 text-center text-sm text-slate-500">No schedule allocations yet.</p>}</div>
     </article>
   </section>;
 }
