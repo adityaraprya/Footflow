@@ -54,11 +54,12 @@ export default function PlanningPanel({ token, products, orders }: { token: stri
 
   const loadRequirements = useCallback(async (id: string) => {
     if (!id) { setRequirements(null); setReadiness(null); setPlans([]); return; }
-    const [req, existingPlans] = await Promise.all([
+    const [req, existingPlans, materialStatus] = await Promise.all([
       call(`/planning/orders/${id}/requirements`),
       call(`/planning/orders/${id}/plans`),
+      call(`/inventory/orders/${id}/material-readiness`),
     ]);
-    setRequirements(req); setPlans(existingPlans);
+    setRequirements(req); setPlans(existingPlans); setReadiness(materialStatus);
   }, [call]);
 
   useEffect(() => {
