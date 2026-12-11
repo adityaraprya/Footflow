@@ -193,3 +193,8 @@ The report compares estimated cost with actual known cost, revenue and gross pro
 ## Validation boundary
 
 The automated GitHub Actions workflow runs API tests against SQLite and runs frontend lint/build checks. It does not prove the migration chain against a live PostgreSQL database, PostgreSQL row-lock/concurrency behavior, browser end-to-end workflows, or production deployment readiness. Run the Alembic upgrade against a disposable PostgreSQL database before treating a release as deployment-ready.
+
+
+## Phase 1Q — PostgreSQL integration and migration reliability
+
+The Alembic history contained two independent revision branches: inventory-led costing and production-batch tracking. A graph-only merge revision, `0010_merge_heads`, joins both branches into one upgrade path. CI now provisions PostgreSQL 16, asserts that Alembic exposes exactly one head, and applies the complete migration history to a clean database. Existing SQLite API tests and frontend lint/build checks remain in place. This is migration integration coverage, not a substitute for PostgreSQL concurrency/load tests or browser end-to-end tests.
