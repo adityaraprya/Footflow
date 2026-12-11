@@ -48,7 +48,7 @@ def test_order_costing_estimates_actual_cost_and_margin(
     assert reservation.status_code == 201, reservation.text
     issue = client.post(
         "/api/v1/inventory/issues", headers=auth_header(staff),
-        json={"reservation_id": reservation.json()["id"], "quantity": 2},
+        json={"reservation_id": reservation.json()["id"], "quantity": 2.2},
     )
     assert issue.status_code == 201, issue.text
     assert Decimal(str(issue.json()["unit_cost"])) == Decimal("15")
