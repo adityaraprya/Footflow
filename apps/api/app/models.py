@@ -326,3 +326,43 @@ class PairDefect(Base):
     resolved_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Shipment(Base):
+    __tablename__ = "shipments"
+    __table_args__ = (UniqueConstraint("shipment_number", name="uq_shipment_number"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    shipment_number: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    order_id: Mapped[str] = mapped_column(ForeignKey("orders.id"), nullable=False, index=True)
+    carrier: Mapped[str] = mapped_column(String(120), nullable=False)
+    tracking_number: Mapped[str | None] = mapped_column(String(160), index=True)
+    dispatch_reference: Mapped[str | None] = mapped_column(String(120))
+    status: Mapped[str] = mapped_column(String(30), default="dispatched", nullable=False)
+    notes: Mapped[str | None] = mapped_column(Text)
+    dispatched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    pairs: Mapped[list["ShipmentPair"]] = relationship(back_populates="shipment", cascade="all, delete-orphan")
+    events: Mapped[list["ShipmentTrackingEvent"]] = relationship(back_populates="shipment", cascade="all, delete-orphan")
+
+
+class ShipmentPair(Base):
+    __tablename__ = "shipment_pairs"
+    __table_args__ = (UniqueConstraint("pair_id", name="uq_shipment_pair_pair"), UniqueConstraint("shipment_id", "pair_id", name="uq_shipment_pair_link"))
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    shipment_id: Mapped[str] = mapped_column(ForeignKey("shipments.id", ondelete="CASCADE"), nullable=False, index=True)
+    pair_id: Mapped[str] = mapped_column(ForeignKey("pair_units.id"), nullable=False, index=True)
+    shipment: Mapped[Shipment] = relationship(back_populates="pairs")
+
+
+class ShipmentTrackingEvent(Base):
+    __tablename__ = "shipment_tracking_events"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    shipment_id: Mapped[str] = mapped_column(ForeignKey("shipments.id", ondelete="CASCADE"), nullable=False, index=True)
+    event_code: Mapped[str] = mapped_column(String(40), nullable=False)
+    description: Mapped[str] = mapped_column(String(500), nullable=False)
+    location: Mapped[str | None] = mapped_column(String(180))
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    recorded_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    shipment: Mapped[Shipment] = relationship(back_populates="events")
