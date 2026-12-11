@@ -161,3 +161,12 @@ The quality subsystem adds four related records: product checklist items, pair i
 Factory-only API operations configure product checklists, record inspections, retrieve pair history, resolve defects and calculate quality metrics. The web workbench exposes checklist setup, pair inspection, defect entry and history. Required checks must be answered; a passing inspection cannot contain failed checks or defects. The metrics endpoint reports first-pass yield using each pair's earliest inspection outcome.
 
 Out of scope: photo evidence, defect-code governance, independent second-person approval, scrap workflow, automated root-cause analysis and buyer-facing certificates.
+
+
+## Phase 1N — Dispatch and shipment management
+
+Shipment records associate one order with a carrier, optional tracking number and dispatch reference. Shipment-pair links allocate physical pair identities to outbound consignments, with a database uniqueness constraint preventing a pair from being assigned to multiple shipments. A shipment may contain only pairs that have passed QC and reached packed status. Shipment creation records dispatch events in the pair production history and supports partial order fulfilment.
+
+Tracking events preserve event code, description, optional location, event time and recording user. Supported lifecycle updates include pickup, in transit, out for delivery, delivery exception and delivered. Delivered shipments are closed to later tracking updates. Buyer shipment queries are filtered through the buyer's order ownership. The order is marked completed only after every generated pair has been allocated and every shipment for those pairs has been delivered; otherwise it remains partially dispatched.
+
+The web workspace supports factory dispatch creation and tracking updates, and buyer shipment history. Carrier integrations, automated tracking ingestion, challan PDF generation, cartonization, freight, proof-of-delivery attachments and returns are out of scope.
