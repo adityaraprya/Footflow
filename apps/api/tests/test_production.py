@@ -1,0 +1,81 @@
+from app.models import OrderStatus, UserRole
+
+
+def test_pair_lifecycle_enforces_qc_before_pack_and_dispatch(
+    client, make_user, make_buyer, make_order, auth_header
+):
+    staff = make_user(UserRole.factory_staff)
+    _, buyer = make_buyer("production-buyer")
+    order = make_order(buyer, OrderStatus.approved)
+    headers = auth_header(staff)
+
+    generated = client.post(
+        f"/api/v1/production/orders/{order.id}/generate-pairs",
+        headers=headers,
+    )
+    assert generated.status_code == 200
+    assert len(generated.json()) == 2
+    pair_code = generated.json()[0]["pair_code"]
+
+    stage = client.post(
+        f"/api/v1/production/pairs/{pair_code}/events",
+        headers=headers,
+        json={"stage": "cutting", "event_type": "stage_update"},
+    )
+    assert stage.status_code == 201
+
+    wrong_qc_stage = client.post(
+        f"/api/v1/production/pairs/{pair_code}/events",
+        headers=headers,
+        json={"stage": "finishing", "event_type": "quality_pass"},
+    )
+    assert wrong_qc_stage.status_code == 422
+
+    qc = client.post(
+        f"/api/v1/production/pairs/{pair_code}/events",
+        headers=headers,
+        json={"stage": "quality_control", "event_type": "quality_pass"},
+    )
+    assert qc.status_code == 201
+
+    packed = client.post(
+        f"/api/v1/production/pairs/{pair_code}/events",
+        headers=headers,
+        json={"stage": "packing", "event_type": "packed"},
+    )
+    assert packed.status_code == 201
+
+    dispatched = client.post(
+        f"/api/v1/production/pairs/{pair_code}/events",
+        headers=headers,
+        json={"stage": "dispatch", "event_type": "dispatched"},
+    )
+    assert dispatched.status_code == 201
+
+    timeline = client.get(
+        f"/api/v1/production/pairs/{pair_code}",
+        headers=headers,
+    )
+    assert timeline.status_code == 200
+    assert timeline.json()["status"] == "dispatched"
+    assert len(timeline.json()["events"]) == 4
+
+
+def test_cannot_pack_pair_before_quality_pass(
+    client, make_user, make_buyer, make_order, auth_header
+):
+    staff = make_user(UserRole.admin)
+    _, buyer = make_buyer("qc-gate-buyer")
+    order = make_order(buyer, OrderStatus.approved)
+    headers = auth_header(staff)
+    pairs = client.post(
+        f"/api/v1/production/orders/{order.id}/generate-pairs",
+        headers=headers,
+    ).json()
+
+    response = client.post(
+        f"/api/v1/production/pairs/{pairs[0]['pair_code']}/events",
+        headers=headers,
+        json={"stage": "packing", "event_type": "packed"},
+    )
+    assert response.status_code == 409
