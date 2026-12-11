@@ -208,3 +208,12 @@ Production pair generation now locks the parent order while checking and creatin
 ## Phase 1T — Factory operations control tower
 
 The factory/admin overview now includes a dedicated operations dashboard. It summarizes orders awaiting review, active orders, generated pair records, and active orders past their committed delivery dates. It loads pair-level status distributions from the production API and lists priority orders with their committed dates. The dashboard is read-only and refreshable; it does not fabricate inventory shortage, operator utilization, workstation capacity, or shift metrics. Those require dedicated data-backed endpoints and are explicitly deferred.
+
+
+## Phase 1U — Inventory intelligence and BOM material planning
+
+- Added order-specific material readiness using active product BOM quantities and wastage, current physical stock, existing reservations, and quantities already issued to the order.
+- Added an all-or-nothing BOM reservation endpoint. It locks the order and required material rows, checks every material before writing, and returns a shortage breakdown without creating partial reservations when stock is insufficient.
+- Reservation is repeat-safe: already issued and still-active reserved quantities count toward the order requirement, so repeated requests do not create duplicate coverage.
+- Production Planning now displays required, available, and shortage quantities and offers a reserve action. The factory overview surfaces materials whose available quantity is at or below their configured reorder level.
+- Procurement remains a manual workflow: shortage alerts do not automatically create purchase orders or send supplier requests. Reorder level alerts and order-specific BOM shortages are distinct indicators.
