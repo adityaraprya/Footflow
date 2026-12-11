@@ -109,3 +109,18 @@ Added API tests using an isolated in-memory SQLite database for:
 - Rejection of invalid QC stage and packing-before-QC transitions.
 
 GitHub Actions now runs the API test suite and frontend ESLint/Next.js build on pushes and pull requests to `main`. The workflow has not yet been confirmed green. PostgreSQL migration behavior and true concurrent reservation behavior remain unverified; SQLite does not implement PostgreSQL row-level locking.
+
+
+## Phase 1J — Product routing, BOM and production planning
+
+Implemented API and database foundations for product-specific manufacturing configuration:
+
+- Product route stages store sequence and estimated labor minutes per pair.
+- Product BOM lines store material quantity per pair and percentage wastage.
+- Factory-only endpoints manage and inspect routing and BOM configuration.
+- Order requirements aggregate material quantities across order items and include configured wastage.
+- Labor estimates sum stage minutes per pair multiplied by order quantity.
+- Factory staff can create one manual date-window plan per order item and list plans by order.
+- Planning endpoints are restricted to approved/in-production orders and factory roles.
+
+Automated tests were added for BOM calculations, labor estimates, plan creation/duplicate prevention and buyer access denial. CI has not yet been confirmed green. This increment does not perform automatic stock reservations, finite-capacity scheduling, workstation/operator assignment, shift calendars or live production rescheduling. The planning API is implemented before its frontend workbench.
