@@ -108,3 +108,10 @@ Configure `apps/web/.env.local` from `.env.example` and set `NEXT_PUBLIC_API_BAS
 The web workspace now has a factory queue, pair generation and selection, batch updates, per-pair event entry, authenticated QR image display, and a scanner-input station for keyboard-wedge QR scanners. Buyers can view their own pair codes and production timelines. The API includes order-scoped pair listing and stage checks for QC, packing, and dispatch.
 
 Camera scanning, detailed QC, inventory consumption, dispatch documentation, and end-to-end validation remain outstanding.
+
+
+### Phase 1G — Inventory and material management
+
+The API now includes material and supplier masters, stock receipts, order-level reservations, partial material issues, reservation release, stock-level summaries, low-stock flags and a stock movement history. Inventory is restricted to factory roles. See [API documentation](apps/api/README.md).
+
+**Validation status:** committed as implementation code; database migrations, API integration, concurrency behavior and automated tests have not yet been run or verified.
