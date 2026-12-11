@@ -99,7 +99,12 @@ def test_failed_inspection_records_defect_and_reinspection_can_pass(
 
     history = client.get(f"/api/v1/quality/pairs/{pair['pair_code']}/history", headers=headers)
     assert history.status_code == 200
-    assert len(history.json()) == 2\n    metrics = client.get("/api/v1/quality/metrics", headers=headers)\n    assert metrics.status_code == 200\n    assert metrics.json()["total_inspections"] == 2\n    assert metrics.json()["inspected_pairs"] == 1\n    assert metrics.json()["first_pass_yield_percent"] == 0.0
+    assert len(history.json()) == 2
+    metrics = client.get("/api/v1/quality/metrics", headers=headers)
+    assert metrics.status_code == 200
+    assert metrics.json()["total_inspections"] == 2
+    assert metrics.json()["inspected_pairs"] == 1
+    assert metrics.json()["first_pass_yield_percent"] == 0.0
 
 
 def test_buyer_cannot_manage_quality_records(client, db_session, make_user, make_buyer, make_order, auth_header):
