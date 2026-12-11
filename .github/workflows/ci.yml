@@ -42,10 +42,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: npm
-          cache-dependency-path: apps/web/package-lock.json
       - name: Install web dependencies
-        run: npm ci
+        run: npm install
       - name: Run ESLint
         run: npm run lint
       - name: Build Next.js application
