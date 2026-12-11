@@ -30,6 +30,7 @@ export default function Home() {
   const [pairCodeInput, setPairCodeInput] = useState("");
   const [timeline, setTimeline] = useState<PairTimeline | null>(null);
   const [batchNotes, setBatchNotes] = useState("");
+  const [qrImageUrl, setQrImageUrl] = useState("");
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [description, setDescription] = useState("");
@@ -46,6 +47,8 @@ export default function Home() {
     if (!response.ok) throw new Error(data.detail || `Request failed (${response.status})`);
     return data;
   }, [token]);
+
+  useEffect(() => () => { if (qrImageUrl) URL.revokeObjectURL(qrImageUrl); }, [qrImageUrl]);
 
   const refresh = useCallback(async () => {
     if (!token) return;
@@ -152,11 +155,20 @@ export default function Home() {
     finally { setLoading(false); }
   }
 
+  async function showQr(code: string) {
+    try {
+      const response = await fetch(`${API}/api/v1/production/qr/${encodeURIComponent(code)}`, { headers: { Authorization: `Bearer ${token}` } });
+      if (!response.ok) throw new Error("QR image could not be loaded");
+      const url = URL.createObjectURL(await response.blob());
+      setQrImageUrl(url);
+    } catch (error) { setNotice({ kind: "error", text: error instanceof Error ? error.message : "QR generation failed" }); }
+  }
+
   async function recordBatch() {
     if (!selectedPairs.length) return;
     setLoading(true);
     try {
-      const result = await request("/production/batches", { method: "POST", body: JSON.stringify({ stage, pair_ids: selectedPairs, notes: batchNotes || null }) });
+      const result = await request("/production/batches", { method: "POST", body: JSON.stringify({ stage, event_type: eventType, pair_ids: selectedPairs, notes: batchNotes || null }) });
       setNotice({ kind: "success", text: `Batch ${result.batch_code} recorded for ${result.pair_count} pairs.` });
       setBatchNotes(""); if (productionOrderId) await loadPairs(productionOrderId);
     } catch (error) { setNotice({ kind: "error", text: error instanceof Error ? error.message : "Batch update failed" }); }
@@ -230,16 +242,17 @@ export default function Home() {
             <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">Pair workbench</h2><p className="mt-1 text-sm text-slate-500">{productionOrderId ? "Selected order pairs" : "Choose an order above to load pairs."}</p></div><span className="text-xs text-slate-500">{pairs.length} pairs loaded</span></div>
             {pairs.length > 0 && <>
               <div className="mt-4 flex flex-wrap items-center gap-3"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={selectedPairs.length === pairs.length && pairs.length > 0} onChange={(e) => setSelectedPairs(e.target.checked ? pairs.map((pair) => pair.id) : [])} /> Select all</label><span className="text-xs text-slate-500">{selectedPairs.length} selected</span></div>
-              <div className="mt-3 max-h-80 overflow-auto rounded-lg border border-slate-200"><table className="w-full text-left text-sm"><thead className="sticky top-0 bg-slate-50 text-xs text-slate-500"><tr><th className="p-3">Select</th><th>Pair code</th><th>Size</th><th>Status</th><th>Timeline</th></tr></thead><tbody>{pairs.map((pair) => <tr key={pair.id} className="border-t border-slate-100"><td className="p-3"><input type="checkbox" checked={selectedPairs.includes(pair.id)} onChange={(e) => setSelectedPairs((current) => e.target.checked ? [...current, pair.id] : current.filter((id) => id !== pair.id))} /></td><td className="font-mono text-xs">{pair.pair_code}</td><td>{pair.size}</td><td className="capitalize">{pair.status.replaceAll("_", " ")}</td><td><button onClick={() => lookupPair(pair.pair_code)} className="text-xs font-semibold text-blue-700">Open</button></td></tr>)}</tbody></table></div>
-              <div className="mt-5 grid gap-3 md:grid-cols-[1fr_1fr_auto]"><label className="text-sm font-medium">Production stage<select value={stage} onChange={(e) => setStage(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2">{STAGES.map((s) => <option key={s} value={s}>{s.replaceAll("_", " ")}</option>)}</select></label><label className="text-sm font-medium">Batch note<input value={batchNotes} onChange={(e) => setBatchNotes(e.target.value)} placeholder="Optional batch note" className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 font-normal" /></label><button onClick={recordBatch} disabled={loading || selectedPairs.length === 0} className="self-end rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-40">Record batch</button></div>
+              <div className="mt-3 max-h-80 overflow-auto rounded-lg border border-slate-200"><table className="w-full text-left text-sm"><thead className="sticky top-0 bg-slate-50 text-xs text-slate-500"><tr><th className="p-3">Select</th><th>Pair code</th><th>Size</th><th>Status</th><th>Actions</th></tr></thead><tbody>{pairs.map((pair) => <tr key={pair.id} className="border-t border-slate-100"><td className="p-3"><input type="checkbox" checked={selectedPairs.includes(pair.id)} onChange={(e) => setSelectedPairs((current) => e.target.checked ? [...current, pair.id] : current.filter((id) => id !== pair.id))} /></td><td className="font-mono text-xs">{pair.pair_code}</td><td>{pair.size}</td><td className="capitalize">{pair.status.replaceAll("_", " ")}</td><td><div className="flex gap-3"><button onClick={() => lookupPair(pair.pair_code)} className="text-xs font-semibold text-blue-700">Timeline</button><button onClick={() => showQr(pair.pair_code)} className="text-xs font-semibold text-blue-700">QR</button></div></td></tr>)}</tbody></table></div>
+              <div className="mt-5 grid gap-3 md:grid-cols-[1fr_1fr_auto]"><label className="text-sm font-medium">Production stage<select value={stage} onChange={(e) => setStage(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2">{STAGES.map((s) => <option key={s} value={s}>{s.replaceAll("_", " ")}</option>)}</select></label><label className="text-sm font-medium">Batch event<select value={eventType} onChange={(e) => setEventType(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2">{["stage_update", "quality_hold", "quality_pass", "rework", "packed", "dispatched"].map((e) => <option key={e} value={e}>{e.replaceAll("_", " ")}</option>)}</select></label><label className="text-sm font-medium">Batch note<input value={batchNotes} onChange={(e) => setBatchNotes(e.target.value)} placeholder="Optional batch note" className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 font-normal" /></label><button onClick={recordBatch} disabled={loading || selectedPairs.length === 0} className="self-end rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-40">Record batch</button></div>
             </>}
           </article>
           <article className="rounded-xl border border-slate-200 bg-white p-6">
             <h2 className="font-semibold">QR / pair scan station</h2><p className="mt-1 text-sm text-slate-500">Scan a pair QR code with a USB/Bluetooth scanner, or type the printed pair code.</p>
             <form onSubmit={(e) => { e.preventDefault(); lookupPair(pairCodeInput); }} className="mt-4 flex flex-wrap gap-2"><input autoComplete="off" value={pairCodeInput} onChange={(e) => setPairCodeInput(e.target.value)} placeholder="FFP-XXXXXXXXXXXX" className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2.5 font-mono text-sm" /><button className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold">Find pair</button></form>
+            {qrImageUrl && <div className="mt-4 inline-flex flex-col items-center rounded-lg border border-slate-200 p-3"><img src={qrImageUrl} alt="Pair QR code" className="h-40 w-40" /><button onClick={() => setQrImageUrl("")} className="mt-2 text-xs text-slate-500">Close QR</button></div>}
             {timeline && <div className="mt-5 rounded-lg bg-slate-50 p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-mono font-semibold">{timeline.pair_code}</p><p className="text-xs text-slate-500">Size {timeline.size} · {timeline.status.replaceAll("_", " ")}</p></div><span className="text-xs text-slate-500">{timeline.events.length} events</span></div>
               <div className="mt-4 space-y-2">{timeline.events.map((event) => <div key={event.id} className="flex justify-between gap-3 border-l-2 border-slate-300 py-1 pl-3 text-sm"><span className="capitalize">{event.stage.replaceAll("_", " ")} · {event.event_type.replaceAll("_", " ")}</span><time className="text-xs text-slate-400">{new Date(event.occurred_at).toLocaleString()}</time></div>)}</div>
-              <div className="mt-5 grid gap-3 md:grid-cols-[1fr_1fr_auto]"><label className="text-sm font-medium">Stage<select value={stage} onChange={(e) => setStage(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2">{STAGES.map((s) => <option key={s} value={s}>{s.replaceAll("_", " ")}</option>)}</select></label><label className="text-sm font-medium">Event<select value={eventType} onChange={(e) => setEventType(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2">{["stage_update", "quality_hold", "quality_pass", "rework", "packed", "dispatched"].map((e) => <option key={e} value={e}>{e.replaceAll("_", " ")}</option>)}</select></label><button onClick={recordPairEvent} disabled={loading} className="self-end rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white">Record event</button></div>
+              <div className="mt-5 grid gap-3 md:grid-cols-[1fr_1fr_1fr_auto]"><label className="text-sm font-medium">Stage<select value={stage} onChange={(e) => setStage(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2">{STAGES.map((s) => <option key={s} value={s}>{s.replaceAll("_", " ")}</option>)}</select></label><label className="text-sm font-medium">Event<select value={eventType} onChange={(e) => setEventType(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2">{["stage_update", "quality_hold", "quality_pass", "rework", "packed", "dispatched"].map((e) => <option key={e} value={e}>{e.replaceAll("_", " ")}</option>)}</select></label><button onClick={recordPairEvent} disabled={loading} className="self-end rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white">Record event</button></div>
             </div>}
           </article>
         </section>}
