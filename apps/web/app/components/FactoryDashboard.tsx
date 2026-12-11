@@ -75,7 +75,7 @@ export default function FactoryDashboard({ token, orders }: Props) {
   return (
     <section className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Factory control tower</p><h2 className="mt-1 text-xl font-semibold">Today's operations</h2><p className="mt-1 text-sm text-slate-500">Operational indicators from current orders and individual pair records.</p></div>
+        <div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Factory control tower</p><h2 className="mt-1 text-xl font-semibold">Today&apos;s operations</h2><p className="mt-1 text-sm text-slate-500">Operational indicators from current orders and individual pair records.</p></div>
         <button onClick={() => void load()} disabled={loading} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium disabled:opacity-50">{loading ? "Refreshing…" : "Refresh factory data"}</button>
       </div>
       {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
