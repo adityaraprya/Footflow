@@ -124,3 +124,17 @@ Implemented API and database foundations for product-specific manufacturing conf
 - Planning endpoints are restricted to approved/in-production orders and factory roles.
 
 Automated tests were added for BOM calculations, labor estimates, plan creation/duplicate prevention and buyer access denial. CI has not yet been confirmed green. This increment does not perform automatic stock reservations, finite-capacity scheduling, workstation/operator assignment, shift calendars or live production rescheduling. The planning API is implemented before its frontend workbench.
+
+
+## Phase 1K — Production planning workbench
+
+The Next.js factory workspace now exposes a Planning tab for admin and factory staff. It provides:
+
+- Product selector backed by the active catalogue.
+- Routing editor that appends the next sequence number and captures estimated minutes per pair.
+- BOM editor linked to existing inventory material SKUs, including quantity per pair and wastage percentage.
+- Approved/in-production order selector, requirements preview, aggregated material totals and estimated labour.
+- Manual planned start/end window and plan listing for all order items in the selected order.
+- Existing-plan visibility; duplicate creation remains rejected by the API.
+
+The workbench does not implement finite capacity scheduling, workstation/operator/shift assignment, automatic stock reservations, or live rescheduling. Order items must already be linked to a catalogue product and that product must have both active routing and BOM configuration.
