@@ -11,6 +11,7 @@ type Order = {
   items: OrderItem[];
 };
 type Pair = { id: string; pair_code: string; size: string; status: string };
+type Stock = { material_id: string; sku: string; name: string; unit: string; available: number; reorder_level: number; low_stock: boolean };
 type Props = { token: string; orders: Order[] };
 
 const API = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
@@ -19,6 +20,7 @@ const label = (value: string) => value.replaceAll("_", " ");
 
 export default function FactoryDashboard({ token, orders }: Props) {
   const [pairsByOrder, setPairsByOrder] = useState<Record<string, Pair[]>>({});
+  const [stock, setStock] = useState<Stock[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -29,7 +31,7 @@ export default function FactoryDashboard({ token, orders }: Props) {
       const activeOrders = orders.filter((order) =>
         ["approved", "in_production", "partially_dispatched"].includes(order.status)
       );
-      const results = await Promise.all(activeOrders.map(async (order) => {
+      const [results, stockRows] = await Promise.all([Promise.all(activeOrders.map(async (order) => {
         const response = await fetch(`${API}/api/v1/production/orders/${order.id}/pairs`, {
           headers: { Authorization: `Bearer ${token}` },
         });
@@ -38,8 +40,12 @@ export default function FactoryDashboard({ token, orders }: Props) {
           throw new Error(body.detail || `Could not load pairs for ${order.order_number}`);
         }
         return [order.id, await response.json() as Pair[]] as const;
-      }));
+      })), fetch(`${API}/api/v1/inventory/stock`, { headers: { Authorization: `Bearer ${token}` } }).then(async (response) => {
+        if (!response.ok) throw new Error("Could not load inventory stock alerts");
+        return response.json() as Promise<Stock[]>;
+      })]);
       setPairsByOrder(Object.fromEntries(results));
+      setStock(stockRows);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load factory metrics");
     } finally {
@@ -70,6 +76,7 @@ export default function FactoryDashboard({ token, orders }: Props) {
     { title: "Active orders", value: activeOrders.length, detail: "Approved or currently in production" },
     { title: "Tracked pairs", value: pairs.length, detail: "Pair records loaded from production" },
     { title: "Past committed date", value: overdue.length, detail: "Active orders past their committed date" },
+    { title: "Low-stock materials", value: stock.filter((item) => item.low_stock).length, detail: "Available stock at or below reorder level" },
   ];
 
   return (
@@ -97,8 +104,12 @@ export default function FactoryDashboard({ token, orders }: Props) {
           </div>
         </article>
       </div>
+      <article className="rounded-xl border border-slate-200 bg-white p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold">Material reorder alerts</h3><p className="mt-1 text-xs text-slate-500">Materials where available stock is at or below the configured reorder level.</p></div><span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">{stock.filter((item) => item.low_stock).length} alerts</span></div>
+        <div className="mt-3 divide-y divide-slate-100">{stock.filter((item) => item.low_stock).map((item) => <div key={item.material_id} className="flex flex-wrap justify-between gap-3 py-2.5 text-sm"><div><p className="font-medium">{item.sku} · {item.name}</p><p className="text-xs text-slate-500">Reorder level: {item.reorder_level} {item.unit}</p></div><p className="font-semibold text-amber-800">{item.available} {item.unit} available</p></div>)}{!stock.some((item) => item.low_stock) && <p className="py-4 text-sm text-slate-500">{loading ? "Loading stock levels…" : "No materials currently meet the low-stock alert condition."}</p>}</div>
+      </article>
       <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs leading-5 text-slate-500">
-        Coverage note: material shortage alerts, workstation/operator utilization, and live shift capacity are not yet included. This dashboard does not infer those metrics from unavailable data.
+        Coverage note: order-specific BOM shortage checks are available in Production Planning; workstation/operator utilization and live shift capacity are not yet included. This dashboard does not infer those metrics from unavailable data.
         <span className="ml-1">All orders: {orders.length} · All ordered pairs: {totalPairs}.</span>
       </div>
     </section>
