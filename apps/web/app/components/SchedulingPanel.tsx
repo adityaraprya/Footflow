@@ -51,11 +51,11 @@ export default function SchedulingPanel({ token, orders }: { token: string; orde
   }, [token]);
 
   const refresh = useCallback(async () => {
-    const [ws, ops, sh, rows] = await Promise.all([
-      call("/scheduling/workstations"), call("/scheduling/operators"),
+    const [tz, ws, ops, sh, rows] = await Promise.all([
+      call("/scheduling/timezone"), call("/scheduling/workstations"), call("/scheduling/operators"),
       call("/scheduling/shifts"), call("/scheduling/schedule"),
     ]);
-    setWorkstations(ws); setOperators(ops); setShifts(sh); setSchedule(rows);
+    setFactoryTimezone(tz.timezone); setWorkstations(ws); setOperators(ops); setShifts(sh); setSchedule(rows);
     if (!workstationId && ws.length) setWorkstationId(ws[0].id);
   }, [call, workstationId]);
 
