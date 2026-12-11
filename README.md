@@ -224,3 +224,12 @@ The factory/admin overview now includes a dedicated operations dashboard. It sum
 - Reports scheduled workstation hours against available workstation slot-hours, assigned operator hours against available operator shift-hours, department-level utilization and schedule blocks without an assigned operator.
 - The factory control tower now displays the next seven days of capacity indicators alongside order, pair and inventory metrics.
 - Utilization is calculated from planned schedule blocks and configured shift calendars. It is not measured machine runtime, operator attendance, productivity or proof that a shift actually operated.
+
+
+### Phase 1W — Production execution intelligence
+
+- Added a factory-only execution summary that compares scheduled workstation stage blocks with pair-level production events recorded for the corresponding order item and stage.
+- Reports pair-stage recording coverage, overdue schedule blocks, missing pair-stage records, and stage-level attention indicators.
+- The factory control tower now combines order/pair status, inventory reorder alerts, recurring-shift capacity estimates, and planned-versus-recorded execution.
+- Execution indicators are evidence of records in Footflow, not proof of physical work. Missing events may reflect delayed data entry; a stage event is not independently verified machine output or worker attendance.
+- Overdue checks use scheduled block end times and the current UTC clock. Only active orders and schedule blocks marked scheduled are included.
