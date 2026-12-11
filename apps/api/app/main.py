@@ -1,13 +1,15 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from app.core.config import settings
+from app.routers import auth, buyers
 
 app = FastAPI(
-    title="Footflow API",
-    version="0.1.0",
+    title=settings.app_name,
+    version="0.2.0",
     description="Leather footwear order and manufacturing operations API",
 )
 
-# Development origin only. Restrict this to the deployed frontend origin in production.
+# Development origin only. Restrict this to exact deployed frontend origins in production.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:3000"],
@@ -16,11 +18,12 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type"],
 )
 
+app.include_router(auth.router, prefix="/api/v1")
+app.include_router(buyers.router, prefix="/api/v1")
 
 @app.get("/health", tags=["system"])
 def health():
-    return {"status": "ok", "service": "footflow-api", "version": "0.1.0"}
-
+    return {"status": "ok", "service": "footflow-api", "version": "0.2.0"}
 
 @app.get("/", tags=["system"])
 def root():
