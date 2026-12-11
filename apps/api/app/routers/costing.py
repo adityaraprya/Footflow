@@ -57,6 +57,26 @@ def _order_report(db: Session, order: Order) -> dict:
         (abs(Decimal(str(m.quantity_delta))) for m in material_movements if m.unit_cost is None),
         Decimal("0"),
     )
+    issued_by_material = {}
+    for movement in material_movements:
+        issued_by_material[movement.material_id] = issued_by_material.get(movement.material_id, Decimal("0")) + abs(Decimal(str(movement.quantity_delta)))
+    expected_by_material = {}
+    for order_item in items:
+        if not order_item.product_id:
+            continue
+        bom_rows = db.scalars(select(ProductBillOfMaterial).where(
+            ProductBillOfMaterial.product_id == order_item.product_id,
+            ProductBillOfMaterial.is_active.is_(True),
+        )).all()
+        for bom_row in bom_rows:
+            expected = Decimal(str(bom_row.quantity_per_pair)) * order_item.quantity_pairs
+            expected *= Decimal("1") + Decimal(str(bom_row.wastage_percent)) / Decimal("100")
+            expected_by_material[bom_row.material_id] = expected_by_material.get(bom_row.material_id, Decimal("0")) + expected
+    unissued_required_qty = sum(
+        (max(expected - issued_by_material.get(material_id, Decimal("0")), Decimal("0"))
+         for material_id, expected in expected_by_material.items()),
+        Decimal("0"),
+    )
     cost_entries = db.scalars(select(OrderCostEntry).where(OrderCostEntry.order_id == order.id)).all()
     order_level_entries = [entry for entry in cost_entries if entry.order_item_id is None]
     reports = []
@@ -124,8 +144,9 @@ def _order_report(db: Session, order: Order) -> dict:
         "revenue": float(total_revenue) if not missing_price_items else None,
         "estimated_total_cost": float(total_estimated),
         "actual_known_cost": float(total_actual_known),
-        "actual_cost_complete": unpriced_qty == 0,
+        "actual_cost_complete": unpriced_qty == 0 and unissued_required_qty == 0,
         "unpriced_material_issue_quantity": float(unpriced_qty),
+        "unissued_required_material_quantity": float(unissued_required_qty),
         "gross_profit_on_known_cost": float(total_revenue - total_actual_known) if not missing_price_items else None,
         "gross_margin_percent_on_known_cost": float((total_revenue - total_actual_known) / total_revenue * 100) if total_revenue > 0 and not missing_price_items else None,
         "missing_selling_price_items": missing_price_items,
