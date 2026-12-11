@@ -73,3 +73,19 @@ The Next.js workspace now includes a factory production queue for approved order
 The API now exposes order-scoped pair listing and validates that quality hold/pass events occur at quality control, packing events at packing, and dispatch events at dispatch. Batch updates accept the same event types and apply pair status checks.
 
 Still pending: camera-based scanning, automated stage progression/routing, richer QC checklists and defect codes, rework disposition, dispatch documents, inventory/material consumption, and automated tests. This phase is committed but not locally built or end-to-end tested.
+
+
+## Phase 1G — Inventory and material management
+
+Implemented in the repository:
+
+- Material master records with unique SKU, category, unit, and optional leather type, colour and grade attributes.
+- Supplier directory and supplier attribution on incoming stock receipts.
+- Decimal-backed stock movement ledger for receipts and material issues.
+- Order-level material reservations with partial issue and release support.
+- Stock summary separates physical on-hand quantity, active unissued reservations, and available quantity.
+- Low-stock flag compares available quantity against the material's reorder level.
+- Inventory endpoints require admin or factory-staff roles; buyer accounts cannot access them.
+- Reservation and issue operations use database row locks and reject quantities beyond available/reserved stock.
+
+Not yet included: purchase orders, supplier invoice matching, multi-location inventory, stocktake/adjustment workflows, bills of materials, automatic material consumption from production events, and inventory UI. Implementation is committed but not locally tested against PostgreSQL or covered by automated tests.
