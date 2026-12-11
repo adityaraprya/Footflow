@@ -28,7 +28,15 @@ A single-factory leather footwear manufacturing platform for multi-buyer order i
 - Alembic migration setup and initial schema revision
 - CLI for creating the first administrator
 
-> The dashboard still contains clearly labelled sample metrics. Live order and production data are not connected yet. Authentication and buyer APIs are implemented as code but have not been run against a live database in this development session.
+### Phase 1C — Product catalogue and order intake
+- Product catalogue create/list/update/archive API
+- Buyer product browsing
+- Bulk and customized order submission
+- Size-wise quantity validation
+- Buyer-scoped order list and detail APIs
+- Factory review and approval with committed delivery date
+
+> The dashboard still contains clearly labelled sample metrics. Live order and production data are not connected yet. Authentication, buyer, catalogue and order APIs are implemented as code but have not been run against a live database in this development session.
 
 ## Repository
 - `apps/web` — Next.js + TypeScript frontend
