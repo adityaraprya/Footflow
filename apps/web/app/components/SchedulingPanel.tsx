@@ -123,7 +123,7 @@ export default function SchedulingPanel({ token, orders }: { token: string; orde
       <h3 className="font-semibold">Allocate production time</h3>
       <form onSubmit={e => submit(e, async () => {
         if (!planId || !workstationId) throw new Error("Choose a production plan and workstation.");
-        await call("/scheduling/schedule", "POST", { production_plan_id: planId, workstation_id: workstationId, operator_id: operatorId || null, stage_code: stageCode, starts_at: new Date(startsAt).toISOString(), ends_at: new Date(endsAt).toISOString() });
+        await call("/scheduling/schedule", "POST", { production_plan_id: planId, workstation_id: workstationId, operator_id: operatorId || null, stage_code: stageCode, starts_at: startsAt, ends_at: endsAt });
         await refresh(); setMessage("Schedule allocation created.");
       })} className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         <label className="text-sm">Approved / in-production order<select required value={orderId} onChange={e => setOrderId(e.target.value)} className={inputClass}><option value="">Choose order</option>{orders.filter(o => ["approved", "in_production"].includes(o.status)).map(o => <option key={o.id} value={o.id}>{o.order_number}</option>)}</select></label>
@@ -134,7 +134,7 @@ export default function SchedulingPanel({ token, orders }: { token: string; orde
         <div className="grid grid-cols-2 gap-2"><label className="text-sm">Start<input required type="datetime-local" value={startsAt} onChange={e => setStartsAt(e.target.value)} className={inputClass}/></label><label className="text-sm">End<input required type="datetime-local" value={endsAt} onChange={e => setEndsAt(e.target.value)} className={inputClass}/></label></div>
         <div className="md:col-span-2 xl:col-span-3"><button disabled={busy || !plans.length || !workstations.length} className="rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-40">Check constraints & allocate</button></div>
       </form>
-      <p className="mt-3 text-xs text-slate-500">Each allocation must fit a configured shift. Workstation overlap is checked against parallel capacity; operator overlap is prohibited. Blocks cannot cross midnight.</p>
+      <p className="mt-3 text-xs text-slate-500">Enter times in the factory timezone configured on the API. Each allocation must fit a configured shift. Workstation overlap is checked against parallel capacity; operator overlap is prohibited. Blocks cannot cross midnight.</p>
     </article>
     <article className="rounded-xl border border-slate-200 bg-white p-5">
       <div className="flex items-center justify-between gap-3"><h3 className="font-semibold">Scheduled work</h3><button onClick={() => refresh().catch(e => setError(e.message))} className="text-sm font-medium text-blue-700">Refresh</button></div>
