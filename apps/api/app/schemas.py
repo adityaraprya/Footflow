@@ -33,3 +33,63 @@ class BuyerResponse(BaseModel):
     phone: str
     created_at: datetime
     model_config = ConfigDict(from_attributes=True)
+
+
+class ProductCreate(BaseModel):
+    sku: str = Field(min_length=2, max_length=80)
+    name: str = Field(min_length=2, max_length=200)
+    category: str = Field(min_length=2, max_length=80)
+    description: str | None = Field(default=None, max_length=2000)
+    is_custom: bool = False
+
+class ProductResponse(BaseModel):
+    id: str
+    sku: str
+    name: str
+    category: str
+    description: str | None
+    is_custom: bool
+    is_active: bool
+    model_config = ConfigDict(from_attributes=True)
+
+class OrderItemCreate(BaseModel):
+    product_id: str | None = None
+    description: str = Field(min_length=2, max_length=250)
+    colour: str | None = Field(default=None, max_length=80)
+    leather_specification: str | None = Field(default=None, max_length=160)
+    sole_specification: str | None = Field(default=None, max_length=160)
+    quantity_pairs: int = Field(gt=0, le=100000)
+    size_breakdown: dict[str, int] = Field(min_length=1)
+    customization_notes: str | None = Field(default=None, max_length=3000)
+
+class OrderCreate(BaseModel):
+    requested_delivery_date: datetime | None = None
+    notes: str | None = Field(default=None, max_length=3000)
+    items: list[OrderItemCreate] = Field(min_length=1, max_length=50)
+
+class OrderItemResponse(BaseModel):
+    id: str
+    product_id: str | None
+    description: str
+    colour: str | None
+    leather_specification: str | None
+    sole_specification: str | None
+    quantity_pairs: int
+    size_breakdown: dict[str, int]
+    customization_notes: str | None
+
+class OrderResponse(BaseModel):
+    id: str
+    order_number: str
+    buyer_id: str
+    status: str
+    requested_delivery_date: datetime | None
+    committed_delivery_date: datetime | None
+    notes: str | None
+    created_at: datetime
+    items: list[OrderItemResponse]
+
+class OrderReview(BaseModel):
+    status: str = Field(pattern="^(approved|rejected|under_review)$")
+    committed_delivery_date: datetime | None = None
+    review_note: str | None = Field(default=None, max_length=2000)
