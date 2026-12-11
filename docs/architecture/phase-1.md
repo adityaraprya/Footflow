@@ -152,3 +152,12 @@ Implemented resource and calendar foundations:
 - Factory-only API and responsive scheduling workbench.
 
 The scheduler interprets shift calendars using `FACTORY_TIMEZONE` (default `Asia/Kolkata`). Configure this to the actual factory's IANA timezone before operations. Overnight shifts, stage dependency sequencing, quantity-based task splitting, automatic optimization and automatic rescheduling are not implemented. PostgreSQL row locking is used for workstation allocation, but SQLite tests cannot prove production concurrency behavior.
+
+
+## Phase 1M — Quality control and defect management
+
+The quality subsystem adds four related records: product checklist items, pair inspections, per-check results and pair defects. Each inspection stores the inspector, outcome, timestamp and notes; its check results and defects retain links to that inspection and physical pair. Corrective-work completion is recorded on the defect, while a pair on quality hold remains held until a subsequent QC inspection passes.
+
+Factory-only API operations configure product checklists, record inspections, retrieve pair history, resolve defects and calculate quality metrics. The web workbench exposes checklist setup, pair inspection, defect entry and history. Required checks must be answered; a passing inspection cannot contain failed checks or defects. The metrics endpoint reports first-pass yield using each pair's earliest inspection outcome.
+
+Out of scope: photo evidence, defect-code governance, independent second-person approval, scrap workflow, automated root-cause analysis and buyer-facing certificates.
