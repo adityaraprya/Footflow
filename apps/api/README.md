@@ -93,3 +93,8 @@ Factory-only endpoints (admin and factory staff):
 Stock is measured in the material's configured unit. Receipts increase on-hand quantity; issues decrease it; active unissued reservations reduce available quantity without changing physical on-hand stock. Stock movement rows are treated as an append-only ledger by the API. PostgreSQL row locks are used around reservation/issue operations to reduce concurrent over-allocation. Inventory endpoints are not available to buyer accounts.
 
 The initial increment supports supplier attribution on receipts but does not yet include purchase-order workflows, supplier invoices, physical stock counts, multi-location bins, material BOMs, or automated consumption from production events. Configure reorder levels in the same unit as the material.
+
+
+## Factory inventory workbench (Phase 1H)
+
+The factory web workspace exposes an Inventory tab for admin and factory-staff users. It provides material and supplier creation, receipt entry, stock-level visibility, low-stock flags, order-level reservations, partial issue and reservation release. The buyer workspace does not render this tab. The reservation form accepts an order UUID; material quantities are manually planned in this increment.
