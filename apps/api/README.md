@@ -39,3 +39,27 @@ Use Swagger UI at `/docs` for local API exploration.
 - API routes use signed JWT bearer tokens and role checks.
 - Buyer order queries are filtered using the authenticated buyer profile; cross-buyer order lookup returns 404.
 - Do not expose publicly until HTTPS, production secrets, rate limiting, exact CORS origins, backups and monitoring are configured.
+
+
+## Production and pair traceability (Phase 1D)
+
+After an order is approved, factory staff can generate one traceable record per physical pair:
+
+- `POST /api/v1/production/orders/{order_id}/generate-pairs` — creates pair IDs from each order item's validated size breakdown. Repeated calls return the existing complete set rather than creating duplicates.
+- `GET /api/v1/production/pairs/{pair_code}` — returns the pair's buyer-safe production timeline. Buyers can access only pairs belonging to their own orders.
+- `POST /api/v1/production/pairs/{pair_code}/events` — factory staff append a stage or quality event.
+- `POST /api/v1/production/batches` — records one batch operation and associates its member pairs, with one event per pair.
+- `GET /api/v1/production/qr/{pair_code}` — returns a PNG QR code containing the pair code (factory roles only).
+
+Initial supported stages: material preparation, cutting, skiving, stitching, lasting, sole attaching, finishing, quality control, packing, and dispatch. The initial route is a shared standard list; product-specific routing remains a later enhancement.
+
+Status rules prevent packing before QC pass and dispatch before packing. Pair event history is append-only through the API; internal notes and operator identifiers are excluded from buyer timeline responses. QR payloads contain only the non-secret pair code.
+
+Install dependencies and apply migrations before using these endpoints:
+
+```bash
+pip install -r requirements.txt
+alembic upgrade head
+```
+
+This phase has been committed but has not yet been exercised against a live database or verified with automated tests. Run the API and add role-isolation, migration, pair-generation, and status-transition tests before production use.
