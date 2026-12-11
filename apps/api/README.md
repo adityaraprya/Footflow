@@ -74,3 +74,22 @@ This phase has been committed but has not yet been exercised against a live data
 - Batch requests accept an event type. Quality hold/pass must be recorded at quality control, packed at packing, and dispatched at dispatch. Pair state checks still enforce QC pass before packing and packing before dispatch.
 
 The web workbench is an initial operational UI. It has not yet been verified in a browser or against a running database.
+
+
+## Inventory and material management (Phase 1G)
+
+Factory-only endpoints (admin and factory staff):
+
+- `GET/POST /api/v1/inventory/materials` — list active materials and create material SKUs. Categories: leather, sole, adhesive, thread, accessory, packaging, other.
+- `GET/POST /api/v1/inventory/suppliers` — supplier directory and supplier creation.
+- `GET /api/v1/inventory/stock` — on-hand, reserved, available and low-stock status by material.
+- `POST /api/v1/inventory/receipts` — record a positive stock receipt, optionally linked to a supplier and unit cost.
+- `POST /api/v1/inventory/reservations` — reserve available stock for an approved or in-production order.
+- `POST /api/v1/inventory/reservations/{reservation_id}/release` — release an active reservation.
+- `POST /api/v1/inventory/issues` — issue material against a reservation; partial issues are supported.
+- `GET /api/v1/inventory/reservations` — inspect reservations, optionally filtered by order.
+- `GET /api/v1/inventory/movements` — inspect the latest 500 stock ledger entries, optionally filtered by material.
+
+Stock is measured in the material's configured unit. Receipts increase on-hand quantity; issues decrease it; active unissued reservations reduce available quantity without changing physical on-hand stock. Stock movement rows are treated as an append-only ledger by the API. PostgreSQL row locks are used around reservation/issue operations to reduce concurrent over-allocation. Inventory endpoints are not available to buyer accounts.
+
+The initial increment supports supplier attribution on receipts but does not yet include purchase-order workflows, supplier invoices, physical stock counts, multi-location bins, material BOMs, or automated consumption from production events. Configure reorder levels in the same unit as the material.
