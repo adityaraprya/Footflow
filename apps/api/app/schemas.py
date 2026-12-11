@@ -369,3 +369,86 @@ class ScheduleResponse(BaseModel):
     ends_at: datetime
     status: str
     model_config = ConfigDict(from_attributes=True)
+
+
+class QualityChecklistItemCreate(BaseModel):
+    code: str = Field(min_length=2, max_length=60)
+    label: str = Field(min_length=2, max_length=180)
+    instructions: str | None = Field(default=None, max_length=1000)
+    is_required: bool = True
+
+
+class QualityChecklistItemResponse(BaseModel):
+    id: str
+    product_id: str
+    code: str
+    label: str
+    instructions: str | None
+    is_required: bool
+    is_active: bool
+    model_config = ConfigDict(from_attributes=True)
+
+
+class InspectionCheckResultCreate(BaseModel):
+    checklist_item_id: str
+    result: str = Field(pattern="^(pass|fail|na)$")
+    notes: str | None = Field(default=None, max_length=1000)
+
+
+class InspectionDefectCreate(BaseModel):
+    defect_code: str = Field(min_length=2, max_length=60)
+    category: str = Field(pattern="^(stitching|leather|sole_bonding|sizing|finishing|hardware|packaging|other)$")
+    description: str = Field(min_length=3, max_length=1500)
+    severity: str = Field(pattern="^(minor|major|critical)$")
+
+
+class QualityInspectionCreate(BaseModel):
+    outcome: str = Field(pattern="^(pass|fail|hold)$")
+    results: list[InspectionCheckResultCreate] = Field(default_factory=list, max_length=100)
+    defects: list[InspectionDefectCreate] = Field(default_factory=list, max_length=50)
+    notes: str | None = Field(default=None, max_length=2000)
+
+
+class InspectionResultResponse(BaseModel):
+    id: str
+    checklist_item_id: str
+    result: str
+    notes: str | None
+    model_config = ConfigDict(from_attributes=True)
+
+
+class PairDefectResponse(BaseModel):
+    id: str
+    pair_id: str
+    inspection_id: str
+    defect_code: str
+    category: str
+    description: str
+    severity: str
+    status: str
+    resolution_notes: str | None
+    created_at: datetime
+    resolved_at: datetime | None
+    model_config = ConfigDict(from_attributes=True)
+
+
+class QualityInspectionResponse(BaseModel):
+    id: str
+    pair_id: str
+    outcome: str
+    notes: str | None
+    inspected_at: datetime
+    results: list[InspectionResultResponse] = []
+    defects: list[PairDefectResponse] = []
+
+
+class DefectResolve(BaseModel):
+    resolution_notes: str = Field(min_length=3, max_length=1500)
+
+
+class QualityMetricsResponse(BaseModel):
+    total_inspections: int
+    inspected_pairs: int
+    defect_count: int
+    open_defects: int
+    first_pass_yield_percent: float
