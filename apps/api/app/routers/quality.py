@@ -84,7 +84,8 @@ def create_inspection(pair_code: str, payload: QualityInspectionCreate, db: Sess
     if payload.outcome in ("fail", "hold") and not payload.defects and not failed_checks:
         raise HTTPException(status_code=422, detail="A failed or held inspection must record a failed check or defect")
     inspection = QualityInspection(
-        pair_id=pair.id, inspector_id=user.id, outcome=payload.outcome, notes=payload.notes,\n        inspected_at=datetime.now(timezone.utc),
+        pair_id=pair.id, inspector_id=user.id, outcome=payload.outcome, notes=payload.notes,
+        inspected_at=datetime.now(timezone.utc),
     )
     db.add(inspection)
     db.flush()
