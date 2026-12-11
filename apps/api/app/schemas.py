@@ -628,3 +628,42 @@ class SupplierPerformanceResponse(BaseModel):
     received_quantity: float
     rejected_quantity: float
     rejection_rate_percent: float
+
+
+class CostingAssumptionUpdate(BaseModel):
+    currency: str = Field(default="INR", min_length=3, max_length=3, pattern="^[A-Z]{3}$")
+    labour_rate_per_hour: float = Field(ge=0, le=100000000)
+    overhead_per_pair: float = Field(ge=0, le=100000000)
+
+
+class CostingAssumptionResponse(BaseModel):
+    currency: str
+    labour_rate_per_hour: float
+    overhead_per_pair: float
+    updated_at: datetime | None
+
+
+class OrderSellingPriceUpdate(BaseModel):
+    selling_price_per_pair: float = Field(ge=0, le=100000000)
+
+
+class OrderCostEntryCreate(BaseModel):
+    order_item_id: str | None = None
+    cost_type: str = Field(pattern="^(direct_labor|overhead|other)$")
+    description: str = Field(min_length=2, max_length=300)
+    labour_minutes: float | None = Field(default=None, gt=0, le=10000000)
+    hourly_rate: float | None = Field(default=None, ge=0, le=100000000)
+    amount: float | None = Field(default=None, ge=0, le=1000000000)
+
+
+class OrderCostEntryResponse(BaseModel):
+    id: str
+    order_id: str
+    order_item_id: str | None
+    cost_type: str
+    description: str
+    labour_minutes: float | None
+    hourly_rate: float | None
+    amount: float
+    recorded_at: datetime
+    model_config = ConfigDict(from_attributes=True)
