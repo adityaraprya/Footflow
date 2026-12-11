@@ -277,6 +277,7 @@ def record_batch(payload: BatchCreate, db: Session = Depends(get_db), user: User
         db.add(event)
         db.flush()
         order_item = db.get(OrderItem, pair.order_item_id)
+        order = db.get(Order, order_item.order_id)
         record_audit(
             db, action=f"production.batch_{payload.event_type}.recorded",
             entity_type="production_event", entity_id=event.id,
