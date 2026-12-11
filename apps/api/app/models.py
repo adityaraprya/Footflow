@@ -113,4 +113,27 @@ class ProductionEvent(Base):
     notes: Mapped[str | None] = mapped_column(Text)
     recorded_by: Mapped[str | None] = mapped_column(String(36))
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    batch_id: Mapped[str | None] = mapped_column(ForeignKey("production_batches.id", ondelete="SET NULL"), index=True)
     pair: Mapped[PairUnit] = relationship(back_populates="events")
+    batch: Mapped["ProductionBatch | None"] = relationship(back_populates="events")
+
+
+class ProductionBatch(Base):
+    __tablename__ = "production_batches"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    batch_code: Mapped[str] = mapped_column(String(80), unique=True, index=True, nullable=False)
+    stage: Mapped[str] = mapped_column(String(80), nullable=False)
+    status: Mapped[str] = mapped_column(String(30), nullable=False, default="completed")
+    notes: Mapped[str | None] = mapped_column(Text)
+    recorded_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    pair_links: Mapped[list["ProductionBatchPair"]] = relationship(back_populates="batch", cascade="all, delete-orphan")
+    events: Mapped[list["ProductionEvent"]] = relationship(back_populates="batch")
+
+class ProductionBatchPair(Base):
+    __tablename__ = "production_batch_pairs"
+    __table_args__ = (UniqueConstraint("batch_id", "pair_id", name="uq_batch_pair"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    batch_id: Mapped[str] = mapped_column(ForeignKey("production_batches.id", ondelete="CASCADE"), nullable=False, index=True)
+    pair_id: Mapped[str] = mapped_column(ForeignKey("pair_units.id", ondelete="CASCADE"), nullable=False, index=True)
+    batch: Mapped[ProductionBatch] = relationship(back_populates="pair_links")
