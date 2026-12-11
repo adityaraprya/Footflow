@@ -99,6 +99,7 @@ def create_inspection(pair_code: str, payload: QualityInspectionCreate, request:
         for item in payload.defects
     ]
     db.add_all(results + defects)
+    db.flush()
     event_type = "quality_pass" if payload.outcome == "pass" else "quality_hold"
     if event_type == "quality_pass":
         pair.status = PairStatus.passed
