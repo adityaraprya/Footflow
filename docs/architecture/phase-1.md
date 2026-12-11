@@ -138,3 +138,17 @@ The Next.js factory workspace now exposes a Planning tab for admin and factory s
 - Existing-plan visibility; duplicate creation remains rejected by the API.
 
 The workbench does not implement finite capacity scheduling, workstation/operator/shift assignment, automatic stock reservations, or live rescheduling. Order items must already be linked to a catalogue product and that product must have both active routing and BOM configuration.
+
+
+## Phase 1L — Factory scheduling engine
+
+Implemented resource and calendar foundations:
+
+- Workstation master with department and parallel booking capacity.
+- Operator master with skill department.
+- Weekly shift calendar by weekday and local start/end time.
+- Schedule allocation linked to a production plan, workstation, routing stage and optional operator.
+- Server-side validation for active route stage, plan date window, shift coverage, workstation capacity, operator skill match and operator double-booking.
+- Factory-only API and responsive scheduling workbench.
+
+The scheduler interprets shift calendars using `FACTORY_TIMEZONE` (default `Asia/Kolkata`). Configure this to the actual factory's IANA timezone before operations. Overnight shifts, stage dependency sequencing, quantity-based task splitting, automatic optimization and automatic rescheduling are not implemented. PostgreSQL row locking is used for workstation allocation, but SQLite tests cannot prove production concurrency behavior.
