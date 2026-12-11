@@ -203,3 +203,8 @@ Admin only:
 Estimated material cost uses active product BOM quantities plus wastage multiplied by the weighted average of recorded positive receipt movements with unit cost. Estimated labour uses production-plan minutes and the configured hourly rate; estimated overhead uses configured overhead per pair. Actual material cost uses issued stock movement quantities and their captured unit-cost snapshot. New inventory issues now capture a weighted average receipt cost. Direct labour is calculated from recorded minutes and the captured hourly rate; overhead and other costs are manually recorded. Order-level cost entries are allocated to order items in proportion to pair quantity.
 
 Revenue and gross margin remain unavailable until every order item has a selling price. Historical material issues created before cost snapshots are not retroactively valued; reports flag their unpriced quantity and mark actual cost as incomplete. Gross profit is explicitly reported on known actual costs and may overstate profit when actual cost is incomplete. This is a management estimate, not statutory accounting or tax reporting. No tax, freight, depreciation, work-in-progress valuation, finished-goods valuation, invoice matching or accounting-system integration is included.
+
+
+## Automated validation and operational limits
+
+GitHub Actions runs the API tests on SQLite and checks the web application with ESLint and a Next.js production build. These checks do not replace running Alembic against PostgreSQL, testing PostgreSQL locking/concurrency, or browser-based end-to-end and deployment validation. Apply schema changes with `alembic upgrade head` after configuring the target database URL.
