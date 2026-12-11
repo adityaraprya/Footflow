@@ -231,3 +231,12 @@ The factory control tower displays a seven-day snapshot alongside existing order
 A factory-only endpoint at GET /api/v1/production/execution compares each scheduled workstation stage block with pair-level production events recorded for the same order item and stage. The response includes the pair count for the order item, the number of pairs with a matching stage record, recording coverage, overdue blocks, remaining pair-stage records, and stage-level attention counts.
 
 The factory control tower now displays these execution indicators together with the Phase 1V recurring-shift capacity snapshot. This is a comparison of schedule data with Footflow event records. Missing events do not prove that physical work has not happened, and a recorded event is not independent evidence of machine output, attendance, or quality. The endpoint currently considers active orders and schedule blocks marked scheduled; completed/cancelled orders and cancelled schedule blocks are excluded. It uses the server's UTC clock for overdue classification.
+
+
+## Phase 1X — Pair traceability and production audit view
+
+The factory-only endpoint GET /api/v1/production/pairs/{pair_code}/traceability joins the pair and order context with production event history, event recorder attribution, quality inspections, defects, order-linked stock movements, and shipment/tracking events. The production workbench exposes this record for a selected pair.
+
+Standard pair stage updates are validated against prior stage-update events; a later standard stage cannot be followed by an earlier one. Batch updates use the same pair-level validation.
+
+The current implementation does not claim a tamper-evident audit ledger. Production events are append-only through the application API, but database-level immutability is not enforced. Material movements are associated with orders rather than individual pairs. Defect resolution is still mutable and does not yet have its own immutable resolution-event history. These records reflect user-entered operational data, not independent proof of physical activity.
