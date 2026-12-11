@@ -217,3 +217,10 @@ The factory/admin overview now includes a dedicated operations dashboard. It sum
 - Reservation is repeat-safe: already issued and still-active reserved quantities count toward the order requirement, so repeated requests do not create duplicate coverage.
 - Production Planning now displays required, available, and shortage quantities and offers a reserve action. The factory overview surfaces materials whose available quantity is at or below their configured reorder level.
 - Procurement remains a manual workflow: shortage alerts do not automatically create purchase orders or send supplier requests. Reorder level alerts and order-specific BOM shortages are distinct indicators.
+
+
+## Phase 1V — Production capacity intelligence
+
+The scheduling API now exposes a factory-only capacity snapshot over a bounded date range of up to 31 days. It calculates available workstation slot-hours from active workstation parallel capacity and recurring weekday shifts, then compares those hours with scheduled blocks. Operator utilization compares assigned schedule hours with active operator shift-hours. Results include department-level breakdowns and blocks that have no assigned operator.
+
+The factory control tower displays a seven-day snapshot alongside existing order, pair and inventory indicators. These figures are planning utilization estimates derived from configured shifts and schedule allocations; they are not sensor-measured machine runtime, attendance, actual productive time or an automatic bottleneck diagnosis. Overnight shifts remain unsupported by the scheduling calendar.
