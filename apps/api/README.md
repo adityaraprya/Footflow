@@ -139,3 +139,16 @@ Factory-only endpoints:
 - `POST /api/v1/scheduling/schedule` — allocate a product routing stage to a workstation and optional operator against a production plan.
 
 The scheduler validates active product routing, plan date window, factory-local weekday/shift coverage, workstation parallel capacity, operator skill department and operator overlap. Overlap windows use half-open intervals (a booking ending at 11:00 does not conflict with one starting at 11:00). Overnight shift blocks are not supported. Set `FACTORY_TIMEZONE` to the factory's IANA timezone; the default is `Asia/Kolkata`. Workstation row locking serializes competing allocations on PostgreSQL, but concurrency behavior still requires a PostgreSQL integration test.
+
+
+## Quality control and defect management (Phase 1M)
+
+Factory-only endpoints:
+- `GET /api/v1/quality/products/{product_id}/checklist` — list active product QC checks.
+- `POST /api/v1/quality/products/{product_id}/checklist` — add a required/optional check.
+- `POST /api/v1/quality/pairs/{pair_code}/inspections` — record an inspection, checklist results, optional defects and pass/fail/hold outcome.
+- `GET /api/v1/quality/pairs/{pair_code}/history` — retrieve pair inspection history.
+- `POST /api/v1/quality/defects/{defect_id}/resolve` — record corrective-work completion and resolver.
+- `GET /api/v1/quality/metrics` — inspection count, distinct pairs inspected, defects, open defects and first-pass yield.
+
+Inspections are append-only records. Checklist results and defects are associated with the inspection and individual pair. A pass moves an eligible pair to `passed`; fail/hold moves it to `quality_hold`. A held pair must be reinspected and pass before packing. Defect resolution does not itself release a pair from hold. Required checklist items must be answered; a pass cannot include failed checks or defects. Buyers cannot access factory QC endpoints.
