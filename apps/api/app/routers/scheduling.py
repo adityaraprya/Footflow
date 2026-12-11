@@ -21,6 +21,11 @@ router = APIRouter(prefix="/scheduling", tags=["factory scheduling"])
 FACTORY_ROLES = (UserRole.admin, UserRole.factory_staff)
 
 
+@router.get("/timezone")
+def get_factory_timezone(user: User = Depends(require_roles(*FACTORY_ROLES))):
+    return {"timezone": settings.factory_timezone}
+
+
 @router.get("/workstations", response_model=list[WorkstationResponse])
 def list_workstations(db: Session = Depends(get_db), user: User = Depends(require_roles(*FACTORY_ROLES))):
     return db.scalars(select(Workstation).where(Workstation.is_active.is_(True)).order_by(Workstation.department, Workstation.code)).all()
