@@ -193,3 +193,41 @@ class MaterialReservation(Base):
     created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class ProductRouteStage(Base):
+    __tablename__ = "product_route_stages"
+    __table_args__ = (UniqueConstraint("product_id", "sequence", name="uq_product_route_sequence"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    product_id: Mapped[str] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"), nullable=False, index=True)
+    stage_code: Mapped[str] = mapped_column(String(80), nullable=False)
+    stage_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    sequence: Mapped[int] = mapped_column(Integer, nullable=False)
+    estimated_minutes_per_pair: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ProductBillOfMaterial(Base):
+    __tablename__ = "product_bom"
+    __table_args__ = (UniqueConstraint("product_id", "material_id", name="uq_product_bom_material"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    product_id: Mapped[str] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"), nullable=False, index=True)
+    material_id: Mapped[str] = mapped_column(ForeignKey("materials.id"), nullable=False)
+    quantity_per_pair: Mapped[float] = mapped_column(Numeric(14, 4), nullable=False)
+    wastage_percent: Mapped[float] = mapped_column(Numeric(6, 2), default=0, nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ProductionPlan(Base):
+    __tablename__ = "production_plans"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    order_item_id: Mapped[str] = mapped_column(ForeignKey("order_items.id", ondelete="CASCADE"), unique=True, index=True, nullable=False)
+    planned_start_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    planned_end_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    estimated_labor_minutes: Mapped[float] = mapped_column(Numeric(14, 2), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), default="planned", nullable=False)
+    notes: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
