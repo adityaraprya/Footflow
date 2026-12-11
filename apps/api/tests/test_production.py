@@ -79,3 +79,19 @@ def test_cannot_pack_pair_before_quality_pass(
         json={"stage": "packing", "event_type": "packed"},
     )
     assert response.status_code == 409
+
+
+def test_pair_generation_is_idempotent_for_repeated_requests(
+    client, make_user, make_buyer, make_order, auth_header
+):
+    staff = make_user(UserRole.factory_staff)
+    _, buyer = make_buyer("pair-idempotency-buyer")
+    order = make_order(buyer, OrderStatus.approved)
+    headers = auth_header(staff)
+
+    first = client.post(f"/api/v1/production/orders/{order.id}/generate-pairs", headers=headers)
+    second = client.post(f"/api/v1/production/orders/{order.id}/generate-pairs", headers=headers)
+
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert {pair["id"] for pair in first.json()} == {pair["id"] for pair in second.json()}
