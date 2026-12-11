@@ -36,7 +36,7 @@ def test_quality_checklist_and_inspection_gate(client, db_session, make_user, ma
         headers=headers,
         json={"outcome": "pass", "results": []},
     )
-    assert missing.status_code == 422
+    assert missing.status_code == 422, missing.text
 
     inspection = client.post(
         f"/api/v1/quality/pairs/{pair['pair_code']}/inspections",
@@ -71,7 +71,7 @@ def test_failed_inspection_records_defect_and_reinspection_can_pass(
             }],
         },
     )
-    assert failed.status_code == 201
+    assert failed.status_code == 201, failed.text
     assert failed.json()["defects"][0]["status"] == "open"
 
     timeline = client.get(f"/api/v1/production/pairs/{pair['pair_code']}", headers=headers)
