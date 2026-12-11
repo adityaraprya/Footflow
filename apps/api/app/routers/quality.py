@@ -1,12 +1,13 @@
 from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.db import get_db
+from app.audit import record_audit
 from app.dependencies import require_roles
 from app.models import (
-    OrderItem, PairDefect, PairStatus, PairUnit, Product,
+    Order, OrderItem, PairDefect, PairStatus, PairUnit, Product,
     ProductionEvent, QualityChecklistItem, QualityInspection,
     QualityInspectionResult, User, UserRole,
 )
@@ -61,7 +62,7 @@ def add_checklist_item(product_id: str, payload: QualityChecklistItemCreate, db:
 
 
 @router.post("/pairs/{pair_code}/inspections", response_model=QualityInspectionResponse, status_code=status.HTTP_201_CREATED)
-def create_inspection(pair_code: str, payload: QualityInspectionCreate, db: Session = Depends(get_db), user: User = Depends(require_roles(*FACTORY_ROLES))):
+def create_inspection(pair_code: str, payload: QualityInspectionCreate, request: Request, db: Session = Depends(get_db), user: User = Depends(require_roles(*FACTORY_ROLES))):
     pair = _pair_context(db, pair_code)
     if pair.status not in (PairStatus.in_production, PairStatus.quality_hold):
         raise HTTPException(status_code=409, detail="Only in-production or quality-hold pairs can be inspected")
@@ -107,6 +108,20 @@ def create_inspection(pair_code: str, payload: QualityInspectionCreate, db: Sess
         pair_id=pair.id, stage="quality_control", event_type=event_type,
         result=payload.outcome, notes=payload.notes, recorded_by=user.id,
     ))
+    order = db.get(Order, pair.order_item.order_id)
+    record_audit(
+        db, action="quality.inspection.created", entity_type="quality_inspection",
+        entity_id=inspection.id, actor_id=user.id, order_id=order.id, pair_id=pair.id,
+        after={"outcome": payload.outcome, "notes": payload.notes, "check_count": len(results), "defect_count": len(defects)},
+        request_id=request.headers.get("X-Request-ID"),
+    )
+    for defect in defects:
+        record_audit(
+            db, action="quality.defect.created", entity_type="pair_defect",
+            entity_id=defect.id, actor_id=user.id, order_id=order.id, pair_id=pair.id,
+            after={"defect_code": defect.defect_code, "category": defect.category, "severity": defect.severity, "status": defect.status},
+            request_id=request.headers.get("X-Request-ID"),
+        )
     db.commit()
     db.refresh(inspection)
     return QualityInspectionResponse(
@@ -138,16 +153,26 @@ def inspection_history(pair_code: str, db: Session = Depends(get_db), user: User
 
 
 @router.post("/defects/{defect_id}/resolve", response_model=PairDefectResponse)
-def resolve_defect(defect_id: str, payload: DefectResolve, db: Session = Depends(get_db), user: User = Depends(require_roles(*FACTORY_ROLES))):
+def resolve_defect(defect_id: str, payload: DefectResolve, request: Request, db: Session = Depends(get_db), user: User = Depends(require_roles(*FACTORY_ROLES))):
     defect = db.get(PairDefect, defect_id)
     if defect is None:
         raise HTTPException(status_code=404, detail="Defect not found")
     if defect.status != "open":
         raise HTTPException(status_code=409, detail="Defect is already resolved")
+    before = {"status": defect.status, "resolution_notes": defect.resolution_notes, "resolved_by": defect.resolved_by, "resolved_at": defect.resolved_at}
     defect.status = "resolved"
     defect.resolution_notes = payload.resolution_notes
     defect.resolved_by = user.id
     defect.resolved_at = datetime.now(timezone.utc)
+    pair = db.get(PairUnit, defect.pair_id)
+    order = db.get(Order, pair.order_item.order_id)
+    record_audit(
+        db, action="quality.defect.resolved", entity_type="pair_defect",
+        entity_id=defect.id, actor_id=user.id, order_id=order.id, pair_id=pair.id,
+        before=before,
+        after={"status": defect.status, "resolution_notes": defect.resolution_notes, "resolved_by": user.id, "resolved_at": defect.resolved_at},
+        request_id=request.headers.get("X-Request-ID"),
+    )
     db.commit()
     db.refresh(defect)
     return defect
