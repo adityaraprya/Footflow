@@ -232,6 +232,8 @@ def record_pair_event(pair_code: str, payload: PairEventCreate, db: Session = De
     if required_stage and payload.stage != required_stage:
         raise HTTPException(status_code=422, detail=f"{payload.event_type} events must be recorded at the {required_stage} stage")
     pair = _pair_for_user(db, pair_code, user, lock=True)
+    if payload.event_type == "stage_update":
+        _validate_stage_progression(db, pair, payload.stage)
     _apply_status(pair, payload.event_type)
     event = ProductionEvent(pair_id=pair.id, stage=payload.stage, event_type=payload.event_type, result=payload.result, notes=payload.notes, recorded_by=user.id)
     db.add(event)
@@ -255,6 +257,8 @@ def record_batch(payload: BatchCreate, db: Session = Depends(get_db), user: User
     db.add(batch)
     db.flush()
     for pair in pairs:
+        if payload.event_type == "stage_update":
+            _validate_stage_progression(db, pair, payload.stage)
         _apply_status(pair, payload.event_type)
         db.add(ProductionBatchPair(batch_id=batch.id, pair_id=pair.id))
         db.add(ProductionEvent(pair_id=pair.id, batch_id=batch.id, stage=payload.stage, event_type=payload.event_type, notes=payload.notes, recorded_by=user.id))
