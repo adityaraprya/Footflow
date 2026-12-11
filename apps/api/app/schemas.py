@@ -299,3 +299,73 @@ class ProductionPlanResponse(BaseModel):
     notes: str | None
     created_at: datetime
     model_config = ConfigDict(from_attributes=True)
+
+
+class WorkstationCreate(BaseModel):
+    code: str = Field(min_length=2, max_length=40)
+    name: str = Field(min_length=2, max_length=120)
+    department: str = Field(min_length=2, max_length=80)
+    parallel_capacity: int = Field(default=1, ge=1, le=50)
+
+
+class WorkstationResponse(BaseModel):
+    id: str
+    code: str
+    name: str
+    department: str
+    parallel_capacity: int
+    is_active: bool
+    model_config = ConfigDict(from_attributes=True)
+
+
+class OperatorCreate(BaseModel):
+    employee_code: str = Field(min_length=2, max_length=40)
+    full_name: str = Field(min_length=2, max_length=160)
+    skill_department: str = Field(min_length=2, max_length=80)
+
+
+class OperatorResponse(BaseModel):
+    id: str
+    employee_code: str
+    full_name: str
+    skill_department: str
+    is_active: bool
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ShiftCreate(BaseModel):
+    name: str = Field(min_length=2, max_length=80)
+    weekday: int = Field(ge=0, le=6, description="Monday=0 through Sunday=6")
+    start_time: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    end_time: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+class ShiftResponse(BaseModel):
+    id: str
+    name: str
+    weekday: int
+    start_time: str
+    end_time: str
+    is_active: bool
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ScheduleCreate(BaseModel):
+    production_plan_id: str
+    workstation_id: str
+    operator_id: str | None = None
+    stage_code: str = Field(min_length=2, max_length=80)
+    starts_at: datetime
+    ends_at: datetime
+
+
+class ScheduleResponse(BaseModel):
+    id: str
+    production_plan_id: str
+    workstation_id: str
+    operator_id: str | None
+    stage_code: str
+    starts_at: datetime
+    ends_at: datetime
+    status: str
+    model_config = ConfigDict(from_attributes=True)
