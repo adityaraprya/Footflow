@@ -72,7 +72,7 @@ def create_shipment(
     db: Session = Depends(get_db),
     user: User = Depends(require_roles(*FACTORY_ROLES)),
 ):
-    order = db.scalar(select(Order).where(Order.id == order_id))
+    order = db.scalar(select(Order).where(Order.id == order_id).with_for_update())
     if order is None:
         raise HTTPException(status_code=404, detail="Order not found")
     if order.status not in (OrderStatus.in_production, OrderStatus.partially_dispatched):
@@ -84,7 +84,7 @@ def create_shipment(
         select(PairUnit).join(OrderItem).where(
             OrderItem.order_id == order_id,
             PairUnit.pair_code.in_(pair_codes),
-        ).with_for_update()
+        ).order_by(PairUnit.id).with_for_update()
     ).all()
     if len(pairs) != len(pair_codes):
         raise HTTPException(status_code=404, detail="One or more pair codes do not belong to this order")
