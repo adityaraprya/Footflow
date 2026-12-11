@@ -1,11 +1,12 @@
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
+from app.audit import record_audit
 from app.dependencies import require_roles
 from app.models import (
     Buyer, Order, OrderItem, OrderStatus, PairStatus, PairUnit,
@@ -69,6 +70,7 @@ def shipment_for_user(db: Session, shipment_id: str, user: User) -> Shipment:
 def create_shipment(
     order_id: str,
     payload: ShipmentCreate,
+    request: Request,
     db: Session = Depends(get_db),
     user: User = Depends(require_roles(*FACTORY_ROLES)),
 ):
@@ -131,6 +133,19 @@ def create_shipment(
         occurred_at=shipment.dispatched_at,
         recorded_by=user.id,
     ))
+    record_audit(
+        db, action="shipment.dispatched", entity_type="shipment",
+        entity_id=shipment.id, actor_id=user.id, order_id=order.id,
+        after={"shipment_number": shipment.shipment_number, "carrier": shipment.carrier, "tracking_number": shipment.tracking_number, "pair_count": len(pairs), "status": shipment.status},
+        request_id=request.headers.get("X-Request-ID"),
+    )
+    for pair in pairs:
+        record_audit(
+            db, action="pair.dispatched", entity_type="pair_unit",
+            entity_id=pair.id, actor_id=user.id, order_id=order.id, pair_id=pair.id,
+            after={"pair_code": pair.pair_code, "shipment_number": shipment.shipment_number, "status": pair.status.value},
+            request_id=request.headers.get("X-Request-ID"),
+        )
     db.commit()
     db.refresh(shipment)
     return serialize_shipment(db, shipment)
@@ -163,6 +178,7 @@ def get_shipment(
 def add_tracking_event(
     shipment_id: str,
     payload: ShipmentEventCreate,
+    request: Request,
     db: Session = Depends(get_db),
     user: User = Depends(require_roles(*FACTORY_ROLES)),
 ):
@@ -197,9 +213,17 @@ def add_tracking_event(
         occurred_at=occurred_at,
         recorded_by=user.id,
     )
+    previous_status = shipment.status
     db.add(event)
     shipment.status = status_by_event[payload.event_code]
     db.flush()
+    record_audit(
+        db, action=f"shipment.tracking.{payload.event_code}", entity_type="shipment_tracking_event",
+        entity_id=event.id, actor_id=user.id, order_id=shipment.order_id,
+        before={"shipment_status": previous_status},
+        after={"shipment_status": shipment.status, "event_code": payload.event_code, "description": payload.description, "location": payload.location, "occurred_at": occurred_at},
+        request_id=request.headers.get("X-Request-ID"),
+    )
     if payload.event_code == "delivered":
         shipment.delivered_at = occurred_at
         order = db.get(Order, shipment.order_id)
