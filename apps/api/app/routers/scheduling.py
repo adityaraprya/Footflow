@@ -93,13 +93,13 @@ def list_schedule(
 
 @router.post("/schedule", response_model=ScheduleResponse, status_code=status.HTTP_201_CREATED)
 def create_schedule(payload: ScheduleCreate, db: Session = Depends(get_db), user: User = Depends(require_roles(*FACTORY_ROLES))):
-    if payload.ends_at <= payload.starts_at:
-        raise HTTPException(status_code=422, detail="Schedule end must be after start")
     factory_tz = ZoneInfo(settings.factory_timezone)
     local_start = payload.starts_at.astimezone(factory_tz) if payload.starts_at.tzinfo else payload.starts_at.replace(tzinfo=factory_tz)
     local_end = payload.ends_at.astimezone(factory_tz) if payload.ends_at.tzinfo else payload.ends_at.replace(tzinfo=factory_tz)
     schedule_start_utc = local_start.astimezone(timezone.utc)
     schedule_end_utc = local_end.astimezone(timezone.utc)
+    if schedule_end_utc <= schedule_start_utc:
+        raise HTTPException(status_code=422, detail="Schedule end must be after start")
     if local_start.date() != local_end.date():
         raise HTTPException(status_code=422, detail="A schedule block must fit within one factory-local calendar day")
     workstation = db.scalar(select(Workstation).where(Workstation.id == payload.workstation_id, Workstation.is_active.is_(True)).with_for_update())
