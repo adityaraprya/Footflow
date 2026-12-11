@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.db import get_db
+from app.audit import record_audit
 from app.dependencies import require_roles
 from app.models import Buyer, Order, OrderItem, OrderStatus, Product, User, UserRole
 from app.schemas import OrderCreate, OrderItemResponse, OrderResponse, OrderReview
@@ -82,6 +83,12 @@ def submit_order(
         items=order_items,
     )
     db.add(order)
+    db.flush()
+    record_audit(
+        db, action="order.submitted", entity_type="order", entity_id=order.id,
+        actor_id=user.id, order_id=order.id,
+        after={"order_number": order.order_number, "status": order.status.value, "item_count": len(order_items)},
+    )
     db.commit()
     saved = db.scalar(
         select(Order).where(Order.id == order.id).options(selectinload(Order.items))
@@ -132,11 +139,17 @@ def review_order(
         raise HTTPException(status_code=422, detail="A committed delivery date is required for approval")
     if payload.status != "approved" and payload.committed_delivery_date is not None:
         raise HTTPException(status_code=422, detail="Committed delivery date can only be set when approving")
+    before = {"status": order.status.value, "committed_delivery_date": order.committed_delivery_date}
     order.status = OrderStatus(payload.status)
     if payload.status == "approved":
         order.committed_delivery_date = payload.committed_delivery_date
     if payload.review_note:
         order.notes = (order.notes or "") + f"\nFactory review: {payload.review_note}"
+    record_audit(
+        db, action="order.reviewed", entity_type="order", entity_id=order.id,
+        actor_id=user.id, order_id=order.id, before=before,
+        after={"status": order.status.value, "committed_delivery_date": order.committed_delivery_date, "review_note": payload.review_note},
+    )
     db.commit()
     db.refresh(order)
     return serialize_order(order)
