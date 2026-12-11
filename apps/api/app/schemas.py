@@ -498,3 +498,133 @@ class ShipmentResponse(BaseModel):
     delivered_at: datetime | None
     pairs: list[ShipmentPairResponse]
     events: list[ShipmentTrackingEventResponse]
+
+
+class SupplierQuotationLineCreate(BaseModel):
+    material_id: str
+    unit_price: float = Field(ge=0, le=100000000)
+    minimum_order_quantity: float = Field(default=0, ge=0, le=100000000)
+    lead_time_days: int | None = Field(default=None, ge=0, le=3650)
+    notes: str | None = Field(default=None, max_length=1000)
+
+
+class SupplierQuotationCreate(BaseModel):
+    supplier_id: str
+    quotation_number: str = Field(min_length=2, max_length=40)
+    valid_until: datetime | None = None
+    lead_time_days: int | None = Field(default=None, ge=0, le=3650)
+    payment_terms: str | None = Field(default=None, max_length=240)
+    notes: str | None = Field(default=None, max_length=2000)
+    lines: list[SupplierQuotationLineCreate] = Field(min_length=1, max_length=200)
+
+
+class SupplierQuotationLineResponse(BaseModel):
+    id: str
+    material_id: str
+    unit_price: float
+    minimum_order_quantity: float
+    lead_time_days: int | None
+    notes: str | None
+    model_config = ConfigDict(from_attributes=True)
+
+
+class SupplierQuotationResponse(BaseModel):
+    id: str
+    quotation_number: str
+    supplier_id: str
+    valid_until: datetime | None
+    lead_time_days: int | None
+    payment_terms: str | None
+    notes: str | None
+    status: str
+    created_at: datetime
+    lines: list[SupplierQuotationLineResponse]
+
+
+class PurchaseOrderLineCreate(BaseModel):
+    material_id: str
+    ordered_quantity: float = Field(gt=0, le=100000000)
+    unit_price: float = Field(ge=0, le=100000000)
+    quotation_line_id: str | None = None
+    notes: str | None = Field(default=None, max_length=1000)
+
+
+class PurchaseOrderCreate(BaseModel):
+    supplier_id: str
+    quotation_id: str | None = None
+    expected_delivery_at: datetime | None = None
+    payment_terms: str | None = Field(default=None, max_length=240)
+    notes: str | None = Field(default=None, max_length=2000)
+    lines: list[PurchaseOrderLineCreate] = Field(min_length=1, max_length=200)
+
+
+class PurchaseOrderApproval(BaseModel):
+    decision: str = Field(pattern="^(approve|reject)$")
+    notes: str | None = Field(default=None, max_length=2000)
+
+
+class PurchaseOrderLineResponse(BaseModel):
+    id: str
+    material_id: str
+    ordered_quantity: float
+    received_quantity: float
+    unit_price: float
+    notes: str | None
+    model_config = ConfigDict(from_attributes=True)
+
+
+class PurchaseOrderResponse(BaseModel):
+    id: str
+    po_number: str
+    supplier_id: str
+    quotation_id: str | None
+    status: str
+    expected_delivery_at: datetime | None
+    payment_terms: str | None
+    notes: str | None
+    approved_at: datetime | None
+    created_at: datetime
+    lines: list[PurchaseOrderLineResponse]
+
+
+class GoodsReceiptLineCreate(BaseModel):
+    purchase_order_line_id: str
+    received_quantity: float = Field(gt=0, le=100000000)
+    accepted_quantity: float = Field(ge=0, le=100000000)
+    notes: str | None = Field(default=None, max_length=1000)
+
+
+class GoodsReceiptCreate(BaseModel):
+    supplier_delivery_note: str | None = Field(default=None, max_length=120)
+    notes: str | None = Field(default=None, max_length=2000)
+    lines: list[GoodsReceiptLineCreate] = Field(min_length=1, max_length=200)
+
+
+class GoodsReceiptLineResponse(BaseModel):
+    id: str
+    purchase_order_line_id: str
+    received_quantity: float
+    accepted_quantity: float
+    rejected_quantity: float
+    unit_price: float
+    model_config = ConfigDict(from_attributes=True)
+
+
+class GoodsReceiptResponse(BaseModel):
+    id: str
+    grn_number: str
+    purchase_order_id: str
+    supplier_delivery_note: str | None
+    received_at: datetime
+    notes: str | None
+    lines: list[GoodsReceiptLineResponse]
+
+
+class SupplierPerformanceResponse(BaseModel):
+    supplier_id: str
+    supplier_name: str
+    purchase_orders: int
+    ordered_value: float
+    received_quantity: float
+    rejected_quantity: float
+    rejection_rate_percent: float
