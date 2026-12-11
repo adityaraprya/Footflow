@@ -18,6 +18,8 @@ def _pair_and_product(db_session, make_buyer, make_order, staff, client, auth_he
     )
     assert generated.status_code == 200
     pair = generated.json()[0]
+    started = client.post(f"/api/v1/production/pairs/{pair[\"pair_code\"]}/events", headers=headers, json={"stage": "cutting", "event_type": "stage_update"})
+    assert started.status_code == 201
     return product, pair, headers
 
 
