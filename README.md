@@ -187,3 +187,8 @@ The [Footflow CI workflow](.github/workflows/ci.yml) runs on pushes and pull req
 - Frontend ESLint and Next.js production build on Node.js 22.
 
 The latest recorded run on the current costing commit passed both jobs. This CI does not validate PostgreSQL migration execution, PostgreSQL row-locking/concurrency, browser end-to-end flows or production deployment.
+
+
+## Phase 1Q — PostgreSQL integration and migration reliability
+
+The Alembic history contained two independent revision branches: inventory-led costing and production-batch tracking. A graph-only merge revision, `0010_merge_heads`, joins both branches into one upgrade path. CI now provisions PostgreSQL 16, asserts that Alembic exposes exactly one head, and applies the complete migration history to a clean database. Existing SQLite API tests and frontend lint/build checks remain in place. This is migration integration coverage, not a substitute for PostgreSQL concurrency/load tests or browser end-to-end tests.
