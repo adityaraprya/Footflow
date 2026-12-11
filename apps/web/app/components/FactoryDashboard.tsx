@@ -13,7 +13,25 @@ type Order = {
 type Pair = { id: string; pair_code: string; size: string; status: string };
 type Stock = { material_id: string; sku: string; name: string; unit: string; available: number; reorder_level: number; low_stock: boolean };
 type Capacity = { workstation_count: number; operator_count: number; scheduled_blocks: number; unassigned_blocks: number; workstation_utilization_percent: number | null; operator_utilization_percent: number | null; scheduled_workstation_hours: number; workstation_capacity_hours: number; assigned_operator_hours: number; operator_capacity_hours: number; departments: { department: string; workstation_utilization_percent: number | null; operator_utilization_percent: number | null; unassigned_schedule_blocks: number }[] };
-type Execution = { scheduled_stage_blocks: number; overdue_stage_blocks: number; overdue_pair_stage_gaps: number; blocks: { schedule_id: string; order_number: string; stage_code: string; workstation: string; ends_at: string; target_pairs: number; pairs_with_stage_record: number; pairs_without_stage_record: number; recording_coverage_percent: number | null; status: string }[]; bottlenecks: { stage_code: string; unrecorded_pair_stage_count: number }[]; interpretation: string };
+type Execution = {
+  scheduled_stage_blocks: number;
+  overdue_stage_blocks: number;
+  overdue_pair_stage_gaps: number;
+  blocks: {
+    schedule_id: string;
+    order_number: string;
+    stage_code: string;
+    workstation: string;
+    ends_at: string;
+    target_pairs: number;
+    pairs_with_stage_record: number;
+    pairs_without_stage_record: number;
+    recording_coverage_percent: number | null;
+    status: string;
+  }[];
+  bottlenecks: { stage_code: string; unrecorded_pair_stage_count: number }[];
+  interpretation: string;
+};
 type Props = { token: string; orders: Order[] };
 
 const API = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
