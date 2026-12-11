@@ -4,6 +4,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import InventoryPanel from "./components/InventoryPanel";
 import PlanningPanel from "./components/PlanningPanel";
 import SchedulingPanel from "./components/SchedulingPanel";
+import QualityPanel from "./components/QualityPanel";
 
 type User = { id: string; email: string; full_name: string; role: "admin" | "buyer" | "factory_staff" };
 type Product = { id: string; sku: string; name: string; category: string; description?: string | null; is_custom: boolean };
@@ -24,7 +25,7 @@ export default function Home() {
   const [password, setPassword] = useState("");
   const [orders, setOrders] = useState<Order[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
-  const [tab, setTab] = useState<"overview" | "orders" | "catalogue" | "production" | "inventory" | "planning" | "scheduling">("overview");
+  const [tab, setTab] = useState<"overview" | "orders" | "catalogue" | "production" | "inventory" | "planning" | "scheduling" | "quality">("overview");
   const [productionOrderId, setProductionOrderId] = useState("");
   const [pairs, setPairs] = useState<Pair[]>([]);
   const [selectedPairs, setSelectedPairs] = useState<string[]>([]);
@@ -268,6 +269,7 @@ export default function Home() {
         {tab === "inventory" && user.role !== "buyer" && <InventoryPanel token={token} />}
         {tab === "planning" && user.role !== "buyer" && <PlanningPanel token={token} products={products} orders={orders} />}
         {tab === "scheduling" && user.role !== "buyer" && <SchedulingPanel token={token} orders={orders} />}
+        {tab === "quality" && user.role !== "buyer" && <QualityPanel token={token} products={products} orders={orders} />}
         {tab === "catalogue" && <section className="rounded-xl border border-slate-200 bg-white p-6"><h2 className="font-semibold">Product catalogue</h2><p className="mt-1 text-sm text-slate-500">Active factory products available for order planning.</p><div className="mt-5 grid gap-3 md:grid-cols-2">{products.map((product) => <article key={product.id} className="rounded-lg border border-slate-200 p-4"><div className="flex justify-between gap-3"><h3 className="font-semibold">{product.name}</h3><span className="text-xs text-slate-500">{product.sku}</span></div><p className="mt-1 text-sm text-slate-500">{product.category}{product.is_custom ? " · Customizable" : ""}</p>{product.description && <p className="mt-2 text-sm text-slate-600">{product.description}</p>}</article>)}{products.length === 0 && <p className="text-sm text-slate-500">No active products have been added yet.</p>}</div></section>}
         <footer className="pb-6 text-xs text-slate-400">Footflow · Factory operations workspace · Data is loaded from the connected API.</footer>
       </div>
