@@ -1,8 +1,8 @@
 from datetime import datetime, timezone
 
 from app.models import (
-    FactoryOperator, FactoryShift, Material, Product, ProductBillOfMaterial,
-    ProductRouteStage, ProductionPlan, UserRole, Workstation,
+    FactoryOperator, FactoryShift, Material, PairStatus, PairUnit, Product, ProductBillOfMaterial,
+    ProductRouteStage, ProductionEvent, ProductionPlan, UserRole, Workstation, WorkstationSchedule,
 )
 
 
@@ -129,4 +129,57 @@ def test_capacity_snapshot_reports_shift_based_workstation_and_operator_utilizat
 def test_buyer_cannot_access_capacity_snapshot(client, make_user, auth_header):
     buyer = make_user(UserRole.buyer)
     response = client.get("/api/v1/scheduling/capacity", headers=auth_header(buyer))
+    assert response.status_code == 403
+
+
+def test_execution_intelligence_compares_schedule_with_pair_stage_records(
+    client, db_session, make_user, make_buyer, make_order, auth_header
+):
+    staff = make_user(UserRole.factory_staff)
+    headers = auth_header(staff)
+    plan = _configured_plan(db_session, make_buyer, make_order)
+    item = db_session.get(__import__("app.models", fromlist=["OrderItem"]).OrderItem, plan.order_item_id)
+    pairs = [
+        PairUnit(order_item_id=item.id, pair_code="FFP-EXEC-000001", size="7", status=PairStatus.in_production),
+        PairUnit(order_item_id=item.id, pair_code="FFP-EXEC-000002", size="8", status=PairStatus.in_production),
+    ]
+    workstation = Workstation(code="EXEC-CUT", name="Execution cutting table", department="cutting")
+    db_session.add_all([*pairs, workstation])
+    db_session.flush()
+    db_session.add(WorkstationSchedule(
+        production_plan_id=plan.id,
+        workstation_id=workstation.id,
+        stage_code="cutting",
+        starts_at=datetime(2026, 1, 5, 8, tzinfo=timezone.utc),
+        ends_at=datetime(2026, 1, 5, 10, tzinfo=timezone.utc),
+        status="scheduled",
+    ))
+    db_session.add(ProductionEvent(
+        pair_id=pairs[0].id,
+        stage="cutting",
+        event_type="stage_update",
+        result="completed",
+        occurred_at=datetime(2026, 1, 5, 9, tzinfo=timezone.utc),
+    ))
+    db_session.commit()
+
+    response = client.get("/api/v1/production/execution", headers=headers)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["scheduled_stage_blocks"] == 1
+    assert result["overdue_stage_blocks"] == 1
+    assert result["overdue_pair_stage_gaps"] == 1
+    block = result["blocks"][0]
+    assert block["order_number"]
+    assert block["stage_code"] == "cutting"
+    assert block["target_pairs"] == 2
+    assert block["pairs_with_stage_record"] == 1
+    assert block["pairs_without_stage_record"] == 1
+    assert block["status"] == "overdue"
+    assert result["bottlenecks"] == [{"stage_code": "cutting", "unrecorded_pair_stage_count": 1}]
+
+
+def test_buyer_cannot_access_production_execution_intelligence(client, make_user, auth_header):
+    buyer = make_user(UserRole.buyer)
+    response = client.get("/api/v1/production/execution", headers=auth_header(buyer))
     assert response.status_code == 403
