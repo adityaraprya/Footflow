@@ -36,7 +36,7 @@ A single-factory leather footwear manufacturing platform for multi-buyer order i
 - Buyer-scoped order list and detail APIs
 - Factory review and approval with committed delivery date
 
-> The dashboard still contains clearly labelled sample metrics. Live order and production data are not connected yet. Authentication, buyer, catalogue and order APIs are implemented as code but have not been run against a live database in this development session.
+> The dashboard is API-connected and provides role-aware workspaces for buyers and factory teams. Production, inventory, planning, scheduling, quality, shipment, procurement and costing features are implemented in the current codebase. The automated CI suite validates API behavior on SQLite and runs frontend lint/build checks; production PostgreSQL migration, locking/concurrency and end-to-end deployment validation remain separate release tasks.
 
 ## Repository
 - `apps/web` — Next.js + TypeScript frontend
@@ -91,7 +91,7 @@ Set a unique production JWT secret, enforce HTTPS, configure exact frontend orig
 
 The API now includes pair-level production records, batch-to-pair association, append-only production event endpoints, buyer-scoped pair timelines, and QR PNG generation. Pair records are generated from approved order size breakdowns. See [API documentation](apps/api/README.md) and [Phase 1 architecture](docs/architecture/phase-1.md).
 
-**Validation status:** code committed; local tests, database migration execution, and end-to-end verification are still pending.
+**Validation status:** automated API tests, frontend lint and production build are run by GitHub Actions. The latest CI run is linked in the repository's Actions workflow; PostgreSQL integration and end-to-end deployment checks remain pending.
 
 
 ### Phase 1E — API-connected web workspace
@@ -100,7 +100,7 @@ The Next.js web app now includes a sign-in screen, role-aware workspace, live or
 
 Configure `apps/web/.env.local` from `.env.example` and set `NEXT_PUBLIC_API_BASE_URL` to the API origin. Configure the API's `CORS_ORIGINS` as a comma-separated allowlist of exact frontend origins. The frontend keeps the access token in in-memory React state; a page reload requires signing in again.
 
-**Validation status:** committed but not yet run through a local Next.js build, lint, API integration test, or browser-based end-to-end test. This is an initial operational UI, not a production-ready release.
+**Validation status:** frontend lint/build and API automated tests are covered by GitHub Actions. Browser-based end-to-end testing and production deployment validation remain outstanding.
 
 
 ### Phase 1F — Factory production workbench
@@ -137,7 +137,7 @@ The CI workflow is committed, but its first GitHub Actions run must complete bef
 
 The API now supports product-specific ordered production stages, estimated minutes per pair, bill-of-materials lines, wastage-aware order material calculations, estimated labor totals, and manually scheduled order-item production plans. Factory-only planning endpoints require approved/in-production orders. See the API README for endpoint details.
 
-Planning tests cover BOM/wastage arithmetic, labor estimates, plan creation, duplicate plan prevention and buyer access denial. The frontend planning workbench, automatic material reservations, finite-capacity scheduling, workstation/operator assignment and shift calendars remain future work. CI status is pending.
+Planning tests cover BOM/wastage arithmetic, labour estimates, plan creation, duplicate plan prevention and buyer access denial. A planning workbench and later scheduling module are implemented; automatic material reservations and automatic schedule optimization remain out of scope.
 
 
 ### Phase 1K — Production planning workbench
@@ -178,3 +178,12 @@ Supplier email/RFQ dispatch, multi-currency and tax handling, invoice matching, 
 ### Phase 1P — Manufacturing costing and profitability
 
 Added factory-wide estimated labour and overhead assumptions, admin-managed selling prices per order item, order cost-entry ledger for actual labour/overhead/other costs, BOM-based estimated material costs using weighted-average receipt prices, and actual material cost snapshots on new inventory issues. The costing report compares estimated and actual-known costs by order item, calculates revenue and gross margin where selling prices are present, and flags historical unpriced issues rather than silently treating them as zero. Factory roles can review costing reports; only admins can set factory-wide assumptions and selling prices.
+
+
+## Automated validation
+
+The [Footflow CI workflow](.github/workflows/ci.yml) runs on pushes and pull requests targeting `main`:
+- API test suite on Python 3.12 with SQLite.
+- Frontend ESLint and Next.js production build on Node.js 22.
+
+The latest recorded run on the current costing commit passed both jobs. This CI does not validate PostgreSQL migration execution, PostgreSQL row-locking/concurrency, browser end-to-end flows or production deployment.
