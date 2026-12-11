@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
-from app.routers import auth, buyers, orders, products, production, inventory, planning, scheduling, quality
+from app.routers import auth, buyers, orders, products, production, inventory, planning, scheduling, quality, shipments
 
 app = FastAPI(
     title=settings.app_name,
@@ -27,6 +27,7 @@ app.include_router(inventory.router, prefix="/api/v1")
 app.include_router(planning.router, prefix="/api/v1")
 app.include_router(scheduling.router, prefix="/api/v1")
 app.include_router(quality.router, prefix="/api/v1")
+app.include_router(shipments.router, prefix="/api/v1")
 
 @app.get("/health", tags=["system"])
 def health():
