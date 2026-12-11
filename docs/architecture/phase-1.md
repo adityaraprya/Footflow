@@ -240,3 +240,14 @@ The factory-only endpoint GET /api/v1/production/pairs/{pair_code}/traceability 
 Standard pair stage updates are validated against prior stage-update events; a later standard stage cannot be followed by an earlier one. Batch updates use the same pair-level validation.
 
 The current implementation does not claim a tamper-evident audit ledger. Production events are append-only through the application API, but database-level immutability is not enforced. Material movements are associated with orders rather than individual pairs. Defect resolution is still mutable and does not yet have its own immutable resolution-event history. These records reflect user-entered operational data, not independent proof of physical activity.
+
+
+## Phase 1Y — Advanced audit and compliance
+
+Added the append-only `audit_events` ledger with actor, action, entity, order/pair identifiers, before/after JSON snapshots, optional request ID and timestamp. Audit records are staged in the same transaction as selected order, production, quality, defect and shipment operations.
+
+Factory users can search records by action, entity type, actor, order, pair and date range. Administrators can export up to 10,000 matching records as CSV. The factory workspace includes an audit review panel; buyer accounts are denied access.
+
+Immutability is enforced at the ORM layer and with PostgreSQL/SQLite database triggers. Audit references are stored as identifiers without cascading foreign keys, preserving historical values if source records are later removed.
+
+Coverage is currently limited to the explicitly instrumented workflows. This is not yet a universal audit of every application mutation or a cryptographically signed/tamper-evident external ledger. Historical records are not backfilled.
