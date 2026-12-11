@@ -241,3 +241,61 @@ class StockMovementResponse(BaseModel):
     notes: str | None
     created_at: datetime
     model_config = ConfigDict(from_attributes=True)
+
+
+class RouteStageCreate(BaseModel):
+    stage_code: str = Field(min_length=2, max_length=80)
+    stage_name: str = Field(min_length=2, max_length=120)
+    sequence: int = Field(ge=1, le=100)
+    estimated_minutes_per_pair: float = Field(gt=0, le=10000)
+
+
+class RouteStageResponse(BaseModel):
+    id: str
+    product_id: str
+    stage_code: str
+    stage_name: str
+    sequence: int
+    estimated_minutes_per_pair: float
+    is_active: bool
+    model_config = ConfigDict(from_attributes=True)
+
+
+class BomCreate(BaseModel):
+    material_id: str
+    quantity_per_pair: float = Field(gt=0, le=1000000)
+    wastage_percent: float = Field(default=0, ge=0, le=100)
+
+
+class BomResponse(BaseModel):
+    id: str
+    product_id: str
+    material_id: str
+    quantity_per_pair: float
+    wastage_percent: float
+    is_active: bool
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ProductRoutingResponse(BaseModel):
+    product_id: str
+    routing: list[RouteStageResponse]
+    bill_of_materials: list[BomResponse]
+
+
+class ProductionPlanCreate(BaseModel):
+    planned_start_at: datetime
+    planned_end_at: datetime
+    notes: str | None = Field(default=None, max_length=2000)
+
+
+class ProductionPlanResponse(BaseModel):
+    id: str
+    order_item_id: str
+    planned_start_at: datetime
+    planned_end_at: datetime
+    estimated_labor_minutes: float
+    status: str
+    notes: str | None
+    created_at: datetime
+    model_config = ConfigDict(from_attributes=True)
