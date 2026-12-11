@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 
 from app.models import (
     OrderStatus, PairStatus, PairUnit, Product, Shipment, ShipmentPair,
-    ShipmentTrackingEvent, UserRole,
+    ShipmentTrackingEvent, User, UserRole,
 )
 
 
@@ -104,14 +104,14 @@ def test_shipment_requires_packed_pairs_and_buyer_scope(
     )
     assert created.status_code == 201
 
-    buyer_user = db_session.query(type(buyer.user)).filter_by(id=buyer.user_id).one()
+    buyer_user = db_session.get(User, buyer.user_id)
     buyer_headers = auth_header(buyer_user)
     own = client.get("/api/v1/shipments", headers=buyer_headers)
     assert own.status_code == 200
     assert len(own.json()) == 1
 
     _, other_buyer = make_buyer("shipment-other-buyer")
-    other_user = db_session.query(type(buyer.user)).filter_by(id=other_buyer.user_id).one()
+    other_user = db_session.get(User, other_buyer.user_id)
     foreign = client.get(f"/api/v1/shipments/{created.json()['id']}", headers=auth_header(other_user))
     assert foreign.status_code == 404
 
