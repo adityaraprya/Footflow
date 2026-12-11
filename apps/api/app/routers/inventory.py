@@ -151,8 +151,18 @@ def issue_reserved_material(payload: MaterialIssueCreate, db: Session = Depends(
         raise HTTPException(status_code=409, detail="Issue quantity exceeds the unissued reservation")
     if quantity > on_hand:
         raise HTTPException(status_code=409, detail="Insufficient physical stock")
+    receipt_rows = db.execute(select(StockMovement.quantity_delta, StockMovement.unit_cost).where(
+        StockMovement.material_id == material.id,
+        StockMovement.movement_type == "receipt",
+        StockMovement.quantity_delta > 0,
+        StockMovement.unit_cost.is_not(None),
+    )).all()
+    receipt_quantity = sum((Decimal(str(row[0])) for row in receipt_rows), Decimal("0"))
+    receipt_value = sum((Decimal(str(row[0])) * Decimal(str(row[1])) for row in receipt_rows), Decimal("0"))
+    moving_average_cost = receipt_value / receipt_quantity if receipt_quantity > 0 else None
     movement = StockMovement(
         material_id=material.id, movement_type="issue", quantity_delta=-quantity,
+        unit_cost=moving_average_cost,
         order_id=reservation.order_id, reference=payload.reference, notes=payload.notes, created_by=user.id,
     )
     reservation.issued_quantity = Decimal(str(reservation.issued_quantity)) + quantity
