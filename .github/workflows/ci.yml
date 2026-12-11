@@ -88,3 +88,32 @@ jobs:
           test "$(printf '%s\\n' "$HEADS" | grep -c '(head)')" -eq 1
       - name: Apply all migrations to PostgreSQL 16
         run: alembic upgrade head
+      - name: Verify PostgreSQL audit rows reject updates and deletes
+        run: |
+          python - <<'PY'
+          import os
+          from uuid import uuid4
+          from sqlalchemy import create_engine, text
+          from sqlalchemy.exc import DBAPIError
+
+          engine = create_engine(os.environ["DATABASE_URL"])
+          event_id = str(uuid4())
+          with engine.begin() as connection:
+              connection.execute(
+                  text("INSERT INTO audit_events (id, action, entity_type, entity_id) VALUES (:id, 'ci.trigger.test', 'ci', :entity)"),
+                  {"id": event_id, "entity": event_id},
+              )
+
+          for statement in (
+              "UPDATE audit_events SET action = 'tampered' WHERE id = :id",
+              "DELETE FROM audit_events WHERE id = :id",
+          ):
+              try:
+                  with engine.begin() as connection:
+                      connection.execute(text(statement), {"id": event_id})
+              except DBAPIError:
+                  continue
+              raise SystemExit("Audit immutability trigger allowed a mutation")
+
+          print("PostgreSQL audit immutability triggers rejected UPDATE and DELETE")
+          PY
