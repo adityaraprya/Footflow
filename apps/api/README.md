@@ -127,3 +127,15 @@ Factory roles can configure each catalogue product independently:
 Planning is limited to approved or in-production orders. Every order item must reference an active catalogue product with at least one active route stage and BOM line. Material requirements are calculated as quantity-per-pair × order pairs × (1 + wastage%). Labor estimates sum configured stage minutes per pair × order pairs.
 
 This increment provides estimates and manual date windows, not finite-capacity scheduling. It does not yet reserve materials automatically, assign operators/workstations, split work across shifts, or calculate a guaranteed completion date. Custom product variants may require distinct product configurations. Apply `alembic upgrade head` to install revision `0004_production_planning`.
+
+
+## Factory scheduling (Phase 1L)
+
+Factory-only endpoints:
+- `GET/POST /api/v1/scheduling/workstations` — list and register workstations with a parallel booking capacity.
+- `GET/POST /api/v1/scheduling/operators` — list and register factory operators with a skill department.
+- `GET/POST /api/v1/scheduling/shifts` — list and define weekly weekday shift windows (Monday=0 through Sunday=6).
+- `GET /api/v1/scheduling/schedule` — list schedule allocations; optional `starts_from` and `ends_before` filters.
+- `POST /api/v1/scheduling/schedule` — allocate a product routing stage to a workstation and optional operator against a production plan.
+
+The scheduler validates active product routing, plan date window, factory-local weekday/shift coverage, workstation parallel capacity, operator skill department and operator overlap. Overlap windows use half-open intervals (a booking ending at 11:00 does not conflict with one starting at 11:00). Overnight shift blocks are not supported. Set `FACTORY_TIMEZONE` to the factory's IANA timezone; the default is `Asia/Kolkata`. Workstation row locking serializes competing allocations on PostgreSQL, but concurrency behavior still requires a PostgreSQL integration test.
