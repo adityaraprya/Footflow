@@ -38,20 +38,29 @@ def _pair_for_user(db: Session, pair_code: str, user: User) -> PairUnit:
 
 def _apply_status(pair: PairUnit, event_type: str) -> None:
     if event_type == "quality_hold":
+        if pair.status != PairStatus.in_production:
+            raise HTTPException(status_code=409, detail="Only an in-production pair can be placed on quality hold")
         pair.status = PairStatus.quality_hold
     elif event_type == "quality_pass":
+        if pair.status not in (PairStatus.in_production, PairStatus.quality_hold):
+            raise HTTPException(status_code=409, detail="A pair must be in production or quality hold before QC pass")
         pair.status = PairStatus.passed
     elif event_type == "packed":
-        if pair.status not in (PairStatus.passed, PairStatus.packed):
+        if pair.status != PairStatus.passed:
             raise HTTPException(status_code=409, detail="A pair must pass quality control before packing")
         pair.status = PairStatus.packed
     elif event_type == "dispatched":
         if pair.status != PairStatus.packed:
             raise HTTPException(status_code=409, detail="A pair must be packed before dispatch")
         pair.status = PairStatus.dispatched
-    elif event_type in ("stage_update", "rework"):
-        if pair.status not in (PairStatus.quality_hold, PairStatus.packed, PairStatus.dispatched):
-            pair.status = PairStatus.in_production
+    elif event_type == "rework":
+        if pair.status != PairStatus.quality_hold:
+            raise HTTPException(status_code=409, detail="Only a pair on quality hold can enter rework")
+        pair.status = PairStatus.in_production
+    elif event_type == "stage_update":
+        if pair.status in (PairStatus.quality_hold, PairStatus.passed, PairStatus.packed, PairStatus.dispatched):
+            raise HTTPException(status_code=409, detail="This pair cannot receive a standard stage update in its current status")
+        pair.status = PairStatus.in_production
 
 @router.post("/orders/{order_id}/generate-pairs", response_model=list[PairResponse])
 def generate_pairs(order_id: str, db: Session = Depends(get_db), user: User = Depends(require_roles(*FACTORY_ROLES))):
