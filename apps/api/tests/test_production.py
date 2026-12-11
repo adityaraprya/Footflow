@@ -95,3 +95,71 @@ def test_pair_generation_is_idempotent_for_repeated_requests(
     assert first.status_code == 200
     assert second.status_code == 200
     assert {pair["id"] for pair in first.json()} == {pair["id"] for pair in second.json()}
+
+
+def test_pair_traceability_is_factory_only_and_attributes_stage_events(
+    client, make_user, make_buyer, make_order, auth_header
+):
+    staff = make_user(UserRole.factory_staff)
+    buyer_user, buyer = make_buyer("traceability-buyer")
+    order = make_order(buyer, OrderStatus.approved)
+    headers = auth_header(staff)
+    pairs = client.post(
+        f"/api/v1/production/orders/{order.id}/generate-pairs",
+        headers=headers,
+    ).json()
+    pair_code = pairs[0]["pair_code"]
+
+    event = client.post(
+        f"/api/v1/production/pairs/{pair_code}/events",
+        headers=headers,
+        json={"stage": "cutting", "event_type": "stage_update", "notes": "Cut panels checked"},
+    )
+    assert event.status_code == 201
+
+    trace = client.get(
+        f"/api/v1/production/pairs/{pair_code}/traceability",
+        headers=headers,
+    )
+    assert trace.status_code == 200, trace.text
+    data = trace.json()
+    assert data["pair_code"] == pair_code
+    assert data["order_number"] == order.order_number
+    assert data["events"][0]["stage"] == "cutting"
+    assert data["events"][0]["recorded_by"] == staff.full_name
+    assert data["events"][0]["notes"] == "Cut panels checked"
+    assert data["material_movements"] == []
+    assert data["shipments"] == []
+
+    buyer_trace = client.get(
+        f"/api/v1/production/pairs/{pair_code}/traceability",
+        headers=auth_header(buyer_user),
+    )
+    assert buyer_trace.status_code == 403
+
+
+def test_pair_stage_records_cannot_move_backwards(
+    client, make_user, make_buyer, make_order, auth_header
+):
+    staff = make_user(UserRole.factory_staff)
+    _, buyer = make_buyer("stage-order-buyer")
+    order = make_order(buyer, OrderStatus.approved)
+    headers = auth_header(staff)
+    pairs = client.post(
+        f"/api/v1/production/orders/{order.id}/generate-pairs",
+        headers=headers,
+    ).json()
+    pair_code = pairs[0]["pair_code"]
+
+    first = client.post(
+        f"/api/v1/production/pairs/{pair_code}/events",
+        headers=headers,
+        json={"stage": "stitching", "event_type": "stage_update"},
+    )
+    assert first.status_code == 201
+    backwards = client.post(
+        f"/api/v1/production/pairs/{pair_code}/events",
+        headers=headers,
+        json={"stage": "cutting", "event_type": "stage_update"},
+    )
+    assert backwards.status_code == 409
