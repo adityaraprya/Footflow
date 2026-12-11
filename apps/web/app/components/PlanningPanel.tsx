@@ -9,6 +9,7 @@ type RouteStage = { id: string; stage_code: string; stage_name: string; sequence
 type BomLine = { id: string; material_id: string; quantity_per_pair: number; wastage_percent: number };
 type Configuration = { routing: RouteStage[]; bill_of_materials: BomLine[] };
 type Requirements = { order_number: string; committed_delivery_date?: string | null; items: { order_item_id: string; product_id: string; quantity_pairs: number; estimated_labor_minutes: number; routing: { stage_name: string; sequence: number; estimated_minutes_per_pair: number }[] }[]; materials: { material_id: string; sku: string; material_name: string; unit: string; required_quantity: number }[] };
+type MaterialReadiness = { ready: boolean; materials: { material_id: string; sku: string; name: string; unit: string; required_quantity: number; issued_to_order: number; reserved_for_order: number; available: number; to_reserve: number; shortage: number; low_stock: boolean; ready: boolean }[] };
 type Plan = { id: string; order_item_id: string; planned_start_at: string; planned_end_at: string; estimated_labor_minutes: number; status: string; notes?: string | null };
 const API = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
 const field = "mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm";
@@ -19,6 +20,7 @@ export default function PlanningPanel({ token, products, orders }: { token: stri
   const [configuration, setConfiguration] = useState<Configuration | null>(null);
   const [orderId, setOrderId] = useState("");
   const [requirements, setRequirements] = useState<Requirements | null>(null);
+  const [readiness, setReadiness] = useState<MaterialReadiness | null>(null);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [stageCode, setStageCode] = useState("");
   const [stageName, setStageName] = useState("");
@@ -51,7 +53,7 @@ export default function PlanningPanel({ token, products, orders }: { token: stri
   }, [call]);
 
   const loadRequirements = useCallback(async (id: string) => {
-    if (!id) { setRequirements(null); setPlans([]); return; }
+    if (!id) { setRequirements(null); setReadiness(null); setPlans([]); return; }
     const [req, existingPlans] = await Promise.all([
       call(`/planning/orders/${id}/requirements`),
       call(`/planning/orders/${id}/plans`),
@@ -103,6 +105,15 @@ export default function PlanningPanel({ token, products, orders }: { token: stri
         material_id: materialId, quantity_per_pair: Number(materialQuantity), wastage_percent: Number(wastage),
       });
       await loadConfiguration(productId); setMessage("BOM line added.");
+    });
+  }
+
+  async function reserveBomMaterials() {
+    await run(async () => {
+      if (!orderId) throw new Error("Choose an approved order first.");
+      const result = await call(`/inventory/orders/${orderId}/reserve-bom`, "POST");
+      await loadRequirements(orderId);
+      setMessage(result.created_count ? `${result.created_count} material reservations created.` : "All BOM requirements are already reserved or issued.");
     });
   }
 
@@ -162,7 +173,7 @@ export default function PlanningPanel({ token, products, orders }: { token: stri
           <div className="rounded-lg bg-slate-50 p-3"><p className="text-xs text-slate-500">Estimated labour</p><p className="font-semibold">{requirements.items.reduce((n, i) => n + i.estimated_labor_minutes, 0).toLocaleString()} minutes</p></div>
         </div>
         <div className="mt-4 grid gap-4 xl:grid-cols-2">
-          <div><h4 className="text-sm font-semibold">Material requirements (includes BOM wastage)</h4><div className="mt-2 overflow-x-auto"><table className="w-full text-left text-sm"><thead className="text-xs text-slate-500"><tr><th className="py-2">Material</th><th>Required</th></tr></thead><tbody>{requirements.materials.map(m => <tr key={m.material_id} className="border-t border-slate-100"><td className="py-2">{m.sku} · {m.material_name}</td><td>{m.required_quantity.toLocaleString()} {m.unit}</td></tr>)}</tbody></table>{!requirements.materials.length && <p className="py-3 text-sm text-slate-500">No material requirements.</p>}</div></div>
+          <div><div className="flex flex-wrap items-center justify-between gap-2"><h4 className="text-sm font-semibold">Material requirements & availability</h4><button type="button" onClick={reserveBomMaterials} disabled={busy || !readiness?.ready || !readiness.materials.length} className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white disabled:opacity-40">Reserve required materials</button></div><div className="mt-2 overflow-x-auto"><table className="w-full text-left text-sm"><thead className="text-xs text-slate-500"><tr><th className="py-2">Material</th><th>Required</th><th>Available now</th><th>Shortage</th></tr></thead><tbody>{requirements.materials.map(m => { const stock = readiness?.materials.find(x => x.material_id === m.material_id); return <tr key={m.material_id} className="border-t border-slate-100"><td className="py-2">{m.sku} · {m.material_name}</td><td>{m.required_quantity.toLocaleString()} {m.unit}</td><td>{stock ? stock.available.toLocaleString() : "—"} {m.unit}</td><td className={stock?.shortage ? "font-semibold text-red-700" : "text-emerald-700"}>{stock ? stock.shortage.toLocaleString() : "—"} {m.unit}</td></tr>; })}</tbody></table>{!requirements.materials.length && <p className="py-3 text-sm text-slate-500">No material requirements.</p>}</div>{readiness && <p className={`mt-3 rounded-lg p-3 text-xs ${readiness.ready ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-800"}`}>{readiness.ready ? "Material requirements can be fully reserved from available stock." : "Stock shortage detected. No BOM reservations will be created until all required materials are available."} Existing reservations and issued quantities are included in this calculation.</p>}</div>
           <div><h4 className="text-sm font-semibold">Order item routing & labour</h4><div className="mt-2 space-y-2">{requirements.items.map(item => <div key={item.order_item_id} className="rounded-lg border border-slate-200 p-3 text-sm"><p className="font-medium">{item.quantity_pairs} pairs · {item.estimated_labor_minutes.toLocaleString()} labour minutes</p><p className="mt-1 text-xs text-slate-500">{item.routing.map(s => s.stage_name).join(" → ")}</p></div>)}</div></div>
         </div>
         {plans.length > 0 ? <div className="mt-5 rounded-lg border border-emerald-200 bg-emerald-50 p-4"><h4 className="font-semibold">Existing production plans</h4><div className="mt-2 space-y-2">{plans.map(p => <div key={p.id} className="flex flex-wrap justify-between gap-2 text-sm"><span>{new Date(p.planned_start_at).toLocaleString()} – {new Date(p.planned_end_at).toLocaleString()}</span><span>{p.estimated_labor_minutes.toLocaleString()} labour min · {p.status}</span></div>)}</div><p className="mt-2 text-xs text-slate-600">A plan already exists for this order; the API prevents duplicate plans.</p></div> :
