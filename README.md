@@ -233,3 +233,13 @@ The factory/admin overview now includes a dedicated operations dashboard. It sum
 - The factory control tower now combines order/pair status, inventory reorder alerts, recurring-shift capacity estimates, and planned-versus-recorded execution.
 - Execution indicators are evidence of records in Footflow, not proof of physical work. Missing events may reflect delayed data entry; a stage event is not independently verified machine output or worker attendance.
 - Overdue checks use scheduled block end times and the current UTC clock. Only active orders and schedule blocks marked scheduled are included.
+
+
+### Phase 1X — Pair traceability and production audit view
+
+- Added a factory-only pair traceability endpoint, GET /api/v1/production/pairs/{pair_code}/traceability, joining pair identity, order context, production events, operator attribution, quality inspections, defects, order-linked material movements and shipment tracking.
+- The production workbench can load the joined traceability record for an individual pair.
+- Pair-level standard stage updates are checked against the recorded stage history and cannot move backwards. Batch stage updates apply the same check to each selected pair.
+- Existing production events are append-only through the application API; this is application-level behavior, not a database-enforced immutable ledger or tamper-evident audit log.
+- Material movements are order-linked rather than pair-linked. Defect resolution remains a mutable status field, and a separate immutable resolution history is not yet implemented.
+- Traceability reflects information entered into Footflow and does not constitute independent physical verification.
