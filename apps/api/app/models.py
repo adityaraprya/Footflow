@@ -366,3 +366,89 @@ class ShipmentTrackingEvent(Base):
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     recorded_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     shipment: Mapped[Shipment] = relationship(back_populates="events")
+
+
+class SupplierQuotation(Base):
+    __tablename__ = "supplier_quotations"
+    __table_args__ = (UniqueConstraint("quotation_number", name="uq_supplier_quotation_number"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    quotation_number: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    supplier_id: Mapped[str] = mapped_column(ForeignKey("suppliers.id"), nullable=False, index=True)
+    valid_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    lead_time_days: Mapped[int | None] = mapped_column(Integer)
+    payment_terms: Mapped[str | None] = mapped_column(String(240))
+    notes: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(20), default="received", nullable=False)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    lines: Mapped[list["SupplierQuotationLine"]] = relationship(back_populates="quotation", cascade="all, delete-orphan")
+
+
+class SupplierQuotationLine(Base):
+    __tablename__ = "supplier_quotation_lines"
+    __table_args__ = (UniqueConstraint("quotation_id", "material_id", name="uq_supplier_quote_material"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    quotation_id: Mapped[str] = mapped_column(ForeignKey("supplier_quotations.id", ondelete="CASCADE"), nullable=False, index=True)
+    material_id: Mapped[str] = mapped_column(ForeignKey("materials.id"), nullable=False, index=True)
+    unit_price: Mapped[float] = mapped_column(Numeric(14, 4), nullable=False)
+    minimum_order_quantity: Mapped[float] = mapped_column(Numeric(14, 3), default=0, nullable=False)
+    lead_time_days: Mapped[int | None] = mapped_column(Integer)
+    notes: Mapped[str | None] = mapped_column(Text)
+    quotation: Mapped[SupplierQuotation] = relationship(back_populates="lines")
+
+
+class PurchaseOrder(Base):
+    __tablename__ = "purchase_orders"
+    __table_args__ = (UniqueConstraint("po_number", name="uq_purchase_order_number"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    po_number: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    supplier_id: Mapped[str] = mapped_column(ForeignKey("suppliers.id"), nullable=False, index=True)
+    quotation_id: Mapped[str | None] = mapped_column(ForeignKey("supplier_quotations.id"))
+    status: Mapped[str] = mapped_column(String(24), default="draft", nullable=False)
+    expected_delivery_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    payment_terms: Mapped[str | None] = mapped_column(String(240))
+    notes: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    approved_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    lines: Mapped[list["PurchaseOrderLine"]] = relationship(back_populates="purchase_order", cascade="all, delete-orphan")
+
+
+class PurchaseOrderLine(Base):
+    __tablename__ = "purchase_order_lines"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    purchase_order_id: Mapped[str] = mapped_column(ForeignKey("purchase_orders.id", ondelete="CASCADE"), nullable=False, index=True)
+    material_id: Mapped[str] = mapped_column(ForeignKey("materials.id"), nullable=False, index=True)
+    quotation_line_id: Mapped[str | None] = mapped_column(ForeignKey("supplier_quotation_lines.id"))
+    ordered_quantity: Mapped[float] = mapped_column(Numeric(14, 3), nullable=False)
+    received_quantity: Mapped[float] = mapped_column(Numeric(14, 3), default=0, nullable=False)
+    unit_price: Mapped[float] = mapped_column(Numeric(14, 4), nullable=False)
+    notes: Mapped[str | None] = mapped_column(Text)
+    purchase_order: Mapped[PurchaseOrder] = relationship(back_populates="lines")
+
+
+class GoodsReceipt(Base):
+    __tablename__ = "goods_receipts"
+    __table_args__ = (UniqueConstraint("grn_number", name="uq_goods_receipt_number"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    grn_number: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    purchase_order_id: Mapped[str] = mapped_column(ForeignKey("purchase_orders.id"), nullable=False, index=True)
+    supplier_delivery_note: Mapped[str | None] = mapped_column(String(120))
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    received_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    notes: Mapped[str | None] = mapped_column(Text)
+    lines: Mapped[list["GoodsReceiptLine"]] = relationship(back_populates="goods_receipt", cascade="all, delete-orphan")
+
+
+class GoodsReceiptLine(Base):
+    __tablename__ = "goods_receipt_lines"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    goods_receipt_id: Mapped[str] = mapped_column(ForeignKey("goods_receipts.id", ondelete="CASCADE"), nullable=False, index=True)
+    purchase_order_line_id: Mapped[str] = mapped_column(ForeignKey("purchase_order_lines.id"), nullable=False, index=True)
+    received_quantity: Mapped[float] = mapped_column(Numeric(14, 3), nullable=False)
+    accepted_quantity: Mapped[float] = mapped_column(Numeric(14, 3), nullable=False)
+    rejected_quantity: Mapped[float] = mapped_column(Numeric(14, 3), nullable=False)
+    unit_price: Mapped[float] = mapped_column(Numeric(14, 4), nullable=False)
+    notes: Mapped[str | None] = mapped_column(Text)
+    goods_receipt: Mapped[GoodsReceipt] = relationship(back_populates="lines")
