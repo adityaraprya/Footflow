@@ -159,3 +159,10 @@ The scheduling workbench is available as a factory-only tab. It is a constraint-
 Added product-specific QC checklist templates, pair-level inspection records, checklist results, structured defect records, corrective-work resolution and quality metrics. The QC gate transitions an eligible pair to passed or quality hold; held pairs require a successful reinspection before packing. The factory quality workbench supports checklist setup, inspection entry, defect recording and pair inspection history.
 
 Metrics include first-pass yield, calculated as the share of inspected pairs whose earliest recorded inspection passed. The feature is an operational foundation: configurable defect codes by factory, photo evidence, calibration controls, independent QC sign-off, scrap disposition and buyer-facing quality certificates are not yet implemented.
+
+
+### Phase 1N — Dispatch and shipment management
+
+Added outbound shipment records with pair-level allocation, carrier and tracking references, dispatch events, delivery tracking history and buyer-scoped shipment visibility. Only QC-passed and packed pairs can be dispatched, and each pair can be allocated to one shipment. Partial shipments are supported. Orders become completed only when every generated pair has been shipped and all shipments are marked delivered. The factory workspace creates dispatches and records tracking updates; buyers can view their own shipment details and event history.
+
+Carrier API integration, freight calculation, printable delivery challans/invoices, carton weight/dimensions, proof-of-delivery documents, returns and RTO workflows remain future increments.
