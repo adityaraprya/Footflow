@@ -111,3 +111,19 @@ python -m pytest -q
 The test suite uses an isolated in-memory SQLite database and covers buyer order isolation, buyer denial from factory inventory, inventory receipt/reservation/partial issue arithmetic, and production QC/packing/dispatch status gates. The GitHub Actions workflow runs this suite and the frontend lint/build checks.
 
 SQLite coverage is not a substitute for PostgreSQL-specific migration and row-lock/concurrency tests. Those checks remain required before production deployment.
+
+
+## Product routing, BOM and production planning (Phase 1J)
+
+Factory roles can configure each catalogue product independently:
+
+- `POST /api/v1/planning/products/{product_id}/routing/stages` — add an ordered production stage with estimated minutes per pair.
+- `POST /api/v1/planning/products/{product_id}/bom` — add a material requirement per pair and a wastage percentage.
+- `GET /api/v1/planning/products/{product_id}/configuration` — inspect the active route and BOM.
+- `GET /api/v1/planning/orders/{order_id}/requirements` — calculate order-level material requirements, including BOM wastage, and estimated labor minutes.
+- `POST /api/v1/planning/orders/{order_id}/plans` — create a manually scheduled plan for each order item using one planned start/end window.
+- `GET /api/v1/planning/orders/{order_id}/plans` — retrieve plans for an order.
+
+Planning is limited to approved or in-production orders. Every order item must reference an active catalogue product with at least one active route stage and BOM line. Material requirements are calculated as quantity-per-pair × order pairs × (1 + wastage%). Labor estimates sum configured stage minutes per pair × order pairs.
+
+This increment provides estimates and manual date windows, not finite-capacity scheduling. It does not yet reserve materials automatically, assign operators/workstations, split work across shifts, or calculate a guaranteed completion date. Custom product variants may require distinct product configurations. Apply `alembic upgrade head` to install revision `0004_production_planning`.
