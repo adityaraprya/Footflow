@@ -34,7 +34,7 @@ def _configured_plan(db_session, make_buyer, make_order):
 def test_factory_schedule_enforces_shift_workstation_and_operator_conflicts(
     client, db_session, make_user, make_buyer, make_order, auth_header
 ):
-    staff = make_user("factory_staff")
+    staff = make_user(UserRole.factory_staff)
     headers = auth_header(staff)
     plan = _configured_plan(db_session, make_buyer, make_order)
     workstation = client.post("/api/v1/scheduling/workstations", headers=headers, json={
@@ -85,6 +85,6 @@ def test_factory_schedule_enforces_shift_workstation_and_operator_conflicts(
 
 
 def test_buyer_cannot_access_factory_scheduling(client, make_user, auth_header):
-    buyer = make_user("buyer")
+    buyer = make_user(UserRole.buyer)
     response = client.get("/api/v1/scheduling/workstations", headers=auth_header(buyer))
     assert response.status_code == 403
