@@ -152,3 +152,18 @@ Factory-only endpoints:
 - `GET /api/v1/quality/metrics` — inspection count, distinct pairs inspected, defects, open defects and first-pass yield.
 
 Inspections are append-only records. Checklist results and defects are associated with the inspection and individual pair. A pass moves an eligible pair to `passed`; fail/hold moves it to `quality_hold`. A held pair must be reinspected and pass before packing. Defect resolution does not itself release a pair from hold. Required checklist items must be answered; a pass cannot include failed checks or defects. Buyers cannot access factory QC endpoints.
+
+
+## Dispatch and shipment tracking (Phase 1N)
+
+Factory-only:
+- `POST /api/v1/shipments/orders/{order_id}` — create a shipment from one or more packed pair codes. Supports partial shipments, carrier, optional tracking number and dispatch reference.
+- `POST /api/v1/shipments/{shipment_id}/events` — append a carrier/delivery tracking event: picked up, in transit, out for delivery, delivered or exception.
+
+Factory and buyer:
+- `GET /api/v1/shipments` — list shipments. Buyer results are restricted to shipments belonging to that buyer's orders.
+- `GET /api/v1/shipments/{shipment_id}` — shipment detail, included pair identities and tracking history; buyer access is ownership-scoped.
+
+Shipment creation requires every pair to be in packed status. Each physical pair can be allocated to one shipment only. Dispatch updates pair status and appends a production event. Orders remain partially dispatched while any pairs remain unshipped or undelivered; an order becomes completed only after all generated pairs are allocated to shipments and every shipment is marked delivered. Delivery events close the shipment to further updates. Tracking history is append-only through the API.
+
+This phase records shipment and delivery status; it does not integrate carrier APIs, calculate freight, generate printable challan/invoice PDFs, manage carton dimensions/weights, collect proof-of-delivery signatures or support returns/RTO.
