@@ -48,3 +48,43 @@ jobs:
         run: npm run lint
       - name: Build Next.js application
         run: npm run build
+
+  postgres-migrations:
+    name: PostgreSQL migration integration
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: footflow_ci
+          POSTGRES_USER: footflow
+          POSTGRES_PASSWORD: footflow_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U footflow -d footflow_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: apps/api
+    env:
+      JWT_SECRET_KEY: ci-only-secret-key-not-for-production-123456
+      DATABASE_URL: postgresql+psycopg://footflow:footflow_ci_password@localhost:5432/footflow_ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: apps/api/requirements.txt
+      - name: Install API and migration dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Verify migration graph has one head
+        run: |
+          HEADS="$(alembic heads)"
+          echo "$HEADS"
+          test "$(printf '%s\\n' "$HEADS" | grep -c '(head)')" -eq 1
+      - name: Apply all migrations to PostgreSQL 16
+        run: alembic upgrade head
