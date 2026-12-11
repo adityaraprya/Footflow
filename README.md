@@ -124,3 +124,10 @@ The factory workspace now includes an Inventory tab for admin and factory-staff 
 The order reservation form currently accepts the approved order UUID. Material requirements are entered manually; automatic bills of materials and production-linked consumption are later increments.
 
 **Validation status:** implementation committed; run the Next.js typecheck/build and exercise the API against PostgreSQL before operational use.
+
+
+### Phase 1I — Automated quality gates
+
+Added API tests for buyer data isolation, factory-only inventory access, inventory receipt/reservation/partial-issue arithmetic, production QC gates, pair status progression and timeline retrieval. GitHub Actions now runs the API suite on SQLite and runs frontend ESLint plus a Next.js production build on pushes and pull requests to `main`.
+
+The CI workflow is committed, but its first GitHub Actions run must complete before the project can be described as passing CI. SQLite tests do not replace PostgreSQL migration, locking and concurrency validation.
