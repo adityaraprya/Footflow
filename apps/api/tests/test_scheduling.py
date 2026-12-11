@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 
 from app.models import (
     FactoryOperator, FactoryShift, Material, PairStatus, PairUnit, Product, ProductBillOfMaterial,
-    ProductRouteStage, ProductionEvent, ProductionPlan, UserRole, Workstation, WorkstationSchedule,
+    OrderItem, ProductRouteStage, ProductionEvent, ProductionPlan, UserRole, Workstation, WorkstationSchedule,
 )
 
 
@@ -138,7 +138,7 @@ def test_execution_intelligence_compares_schedule_with_pair_stage_records(
     staff = make_user(UserRole.factory_staff)
     headers = auth_header(staff)
     plan = _configured_plan(db_session, make_buyer, make_order)
-    item = db_session.get(__import__("app.models", fromlist=["OrderItem"]).OrderItem, plan.order_item_id)
+    item = db_session.get(OrderItem, plan.order_item_id)
     pairs = [
         PairUnit(order_item_id=item.id, pair_code="FFP-EXEC-000001", size="7", status=PairStatus.in_production),
         PairUnit(order_item_id=item.id, pair_code="FFP-EXEC-000002", size="8", status=PairStatus.in_production),
