@@ -1,9 +1,11 @@
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.db import get_db
 from app.dependencies import require_roles
 from app.models import (
@@ -93,8 +95,11 @@ def list_schedule(
 def create_schedule(payload: ScheduleCreate, db: Session = Depends(get_db), user: User = Depends(require_roles(*FACTORY_ROLES))):
     if payload.ends_at <= payload.starts_at:
         raise HTTPException(status_code=422, detail="Schedule end must be after start")
-    if payload.starts_at.date() != payload.ends_at.date():
-        raise HTTPException(status_code=422, detail="A schedule block must fit within one calendar day")
+    factory_tz = ZoneInfo(settings.factory_timezone)
+    local_start = payload.starts_at.astimezone(factory_tz) if payload.starts_at.tzinfo else payload.starts_at.replace(tzinfo=factory_tz)
+    local_end = payload.ends_at.astimezone(factory_tz) if payload.ends_at.tzinfo else payload.ends_at.replace(tzinfo=factory_tz)
+    if local_start.date() != local_end.date():
+        raise HTTPException(status_code=422, detail="A schedule block must fit within one factory-local calendar day")
     workstation = db.scalar(select(Workstation).where(Workstation.id == payload.workstation_id, Workstation.is_active.is_(True)).with_for_update())
     if workstation is None:
         raise HTTPException(status_code=404, detail="Active workstation not found")
@@ -102,6 +107,12 @@ def create_schedule(payload: ScheduleCreate, db: Session = Depends(get_db), user
     if plan is None:
         raise HTTPException(status_code=404, detail="Production plan not found")
     order_item = db.get(OrderItem, plan.order_item_id)
+    def as_utc_naive(value: datetime) -> datetime:
+        if value.tzinfo is not None:
+            return value.astimezone(timezone.utc).replace(tzinfo=None)
+        return value
+    if as_utc_naive(payload.starts_at) < as_utc_naive(plan.planned_start_at) or as_utc_naive(payload.ends_at) > as_utc_naive(plan.planned_end_at):
+        raise HTTPException(status_code=422, detail="Schedule block must remain inside the production plan window")
     route_stage = db.scalar(select(ProductRouteStage).where(
         ProductRouteStage.product_id == order_item.product_id,
         ProductRouteStage.stage_code == payload.stage_code,
@@ -123,7 +134,18 @@ def create_schedule(payload: ScheduleCreate, db: Session = Depends(get_db), user
         WorkstationSchedule.starts_at < payload.ends_at,
         WorkstationSchedule.ends_at > payload.starts_at,
     )).all()
-    if len(overlaps) >= workstation.parallel_capacity:
+    boundaries = []
+    for booking in overlaps:
+        boundaries.append((as_utc_naive(booking.starts_at), 1))
+        boundaries.append((as_utc_naive(booking.ends_at), -1))
+    boundaries.append((as_utc_naive(payload.starts_at), 1))
+    boundaries.append((as_utc_naive(payload.ends_at), -1))
+    active = 0
+    peak = 0
+    for _, delta in sorted(boundaries, key=lambda point: (point[0], point[1])):
+        active += delta
+        peak = max(peak, active)
+    if peak > workstation.parallel_capacity:
         raise HTTPException(status_code=409, detail="Workstation capacity is fully booked during this time")
     if payload.operator_id:
         operator = db.get(FactoryOperator, payload.operator_id)
