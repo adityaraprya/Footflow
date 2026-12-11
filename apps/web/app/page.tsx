@@ -226,7 +226,7 @@ export default function Home() {
         </section>
         {notice && <div role="status" className={`rounded-lg p-3 text-sm ${notice.kind === "error" ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>{notice.text}</div>}
         <nav className="flex gap-2 border-b border-slate-200">
-          {(["overview", "orders", "catalogue", ...(user.role !== "buyer" ? ["production" as const, "inventory" as const, "planning" as const, "scheduling" as const] : [])] as const).map((item) => <button key={item} onClick={() => setTab(item)} className={`border-b-2 px-4 py-3 text-sm font-medium capitalize ${tab === item ? "border-slate-900 text-slate-900" : "border-transparent text-slate-500"}`}>{item}</button>)}
+          {(["overview", "orders", "catalogue", ...(user.role !== "buyer" ? ["production" as const, "inventory" as const, "planning" as const, "scheduling" as const, "quality" as const] : [])] as const).map((item) => <button key={item} onClick={() => setTab(item)} className={`border-b-2 px-4 py-3 text-sm font-medium capitalize ${tab === item ? "border-slate-900 text-slate-900" : "border-transparent text-slate-500"}`}>{item}</button>)}
         </nav>
         {tab === "overview" && <>
           <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
