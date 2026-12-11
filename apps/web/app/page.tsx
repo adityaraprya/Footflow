@@ -278,8 +278,8 @@ function OrderTable({ orders }: { orders: Order[] }) {
   return <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[620px] text-left text-sm"><thead className="text-xs uppercase tracking-wide text-slate-400"><tr><th className="py-3">Order</th><th>Items / pairs</th><th>Status</th><th>Requested</th><th>Committed</th></tr></thead><tbody>{orders.map((order) => <tr key={order.id} className="border-t border-slate-100"><td className="py-3 font-semibold">{order.order_number}</td><td>{order.items.length} items · {order.items.reduce((n, i) => n + i.quantity_pairs, 0)} pairs</td><td><span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs capitalize">{order.status.replaceAll("_", " ")}</span></td><td>{moneyDate(order.requested_delivery_date)}</td><td>{moneyDate(order.committed_delivery_date)}</td></tr>)}</tbody></table></div>;
 }
 
-function OrderForm({ description, setDescription, quantity, setQuantity, sizes, setSizes, requestedDate, setRequestedDate, submitOrder, loading }: {
-  description: string; setDescription: (v: string) => void; quantity: string; setQuantity: (v: string) => void;
+function OrderForm({ products, selectedProductId, setSelectedProductId, description, setDescription, quantity, setQuantity, sizes, setSizes, requestedDate, setRequestedDate, submitOrder, loading }: {
+  products: Product[]; selectedProductId: string; setSelectedProductId: (v: string) => void; description: string; setDescription: (v: string) => void; quantity: string; setQuantity: (v: string) => void;
   sizes: string; setSizes: (v: string) => void; requestedDate: string; setRequestedDate: (v: string) => void;
   submitOrder: (event: FormEvent<HTMLFormElement>) => void; loading: boolean;
 }) {
