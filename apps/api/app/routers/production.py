@@ -113,6 +113,9 @@ def get_pair_timeline(pair_code: str, db: Session = Depends(get_db), user: User 
 def record_pair_event(pair_code: str, payload: PairEventCreate, db: Session = Depends(get_db), user: User = Depends(require_roles(*FACTORY_ROLES))):
     if payload.stage not in STANDARD_STAGES:
         raise HTTPException(status_code=422, detail=f"Unknown stage. Allowed stages: {', '.join(STANDARD_STAGES)}")
+    required_stage = {"quality_hold": "quality_control", "quality_pass": "quality_control", "packed": "packing", "dispatched": "dispatch"}.get(payload.event_type)
+    if required_stage and payload.stage != required_stage:
+        raise HTTPException(status_code=422, detail=f"{payload.event_type} events must be recorded at the {required_stage} stage")
     pair = _pair_for_user(db, pair_code, user)
     _apply_status(pair, payload.event_type)
     event = ProductionEvent(pair_id=pair.id, stage=payload.stage, event_type=payload.event_type, result=payload.result, notes=payload.notes, recorded_by=user.id)
@@ -130,13 +133,16 @@ def record_batch(payload: BatchCreate, db: Session = Depends(get_db), user: User
     pairs = db.scalars(select(PairUnit).where(PairUnit.id.in_(payload.pair_ids))).all()
     if len(pairs) != len(payload.pair_ids):
         raise HTTPException(status_code=404, detail="One or more pairs were not found")
+    required_stage = {"quality_hold": "quality_control", "quality_pass": "quality_control", "packed": "packing", "dispatched": "dispatch"}.get(payload.event_type)
+    if required_stage and payload.stage != required_stage:
+        raise HTTPException(status_code=422, detail=f"{payload.event_type} events must be recorded at the {required_stage} stage")
     batch = ProductionBatch(batch_code=f"FFB-{uuid4().hex[:10].upper()}", stage=payload.stage, notes=payload.notes, recorded_by=user.id)
     db.add(batch)
     db.flush()
     for pair in pairs:
-        _apply_status(pair, "stage_update")
+        _apply_status(pair, payload.event_type)
         db.add(ProductionBatchPair(batch_id=batch.id, pair_id=pair.id))
-        db.add(ProductionEvent(pair_id=pair.id, batch_id=batch.id, stage=payload.stage, event_type="stage_update", notes=payload.notes, recorded_by=user.id))
+        db.add(ProductionEvent(pair_id=pair.id, batch_id=batch.id, stage=payload.stage, event_type=payload.event_type, notes=payload.notes, recorded_by=user.id))
     db.commit()
     db.refresh(batch)
     return BatchResponse(id=batch.id, batch_code=batch.batch_code, stage=batch.stage, status=batch.status, pair_count=len(pairs), occurred_at=batch.occurred_at)
