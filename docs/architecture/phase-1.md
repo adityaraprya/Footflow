@@ -89,3 +89,10 @@ Implemented in the repository:
 - Reservation and issue operations use database row locks and reject quantities beyond available/reserved stock.
 
 Not yet included: purchase orders, supplier invoice matching, multi-location inventory, stocktake/adjustment workflows, bills of materials, automatic material consumption from production events, and inventory UI. Implementation is committed but not locally tested against PostgreSQL or covered by automated tests.
+
+
+## Phase 1H — Factory inventory workbench
+
+The Next.js factory workspace now exposes an Inventory tab to admin and factory-staff roles. The panel supports material SKU and supplier creation, stock receipts, stock-level summaries, low-stock warnings, order reservations, partial issues and reservation release. It calls the Phase 1G inventory API directly and is not rendered for buyer accounts.
+
+The reservation workflow uses an order UUID and manually specified material quantities. BOM-driven planning, purchase orders, invoice matching, physical stocktake, multi-location bins and automatic consumption from pair production events remain future work. The UI has not yet been typechecked, built or browser-tested.
