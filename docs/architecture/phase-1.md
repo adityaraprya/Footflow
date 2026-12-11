@@ -198,3 +198,8 @@ The automated GitHub Actions workflow runs API tests against SQLite and runs fro
 ## Phase 1Q — PostgreSQL integration and migration reliability
 
 The Alembic history contained two independent revision branches: inventory-led costing and production-batch tracking. A graph-only merge revision, `0010_merge_heads`, joins both branches into one upgrade path. CI now provisions PostgreSQL 16, asserts that Alembic exposes exactly one head, and applies the complete migration history to a clean database. Existing SQLite API tests and frontend lint/build checks remain in place. This is migration integration coverage, not a substitute for PostgreSQL concurrency/load tests or browser end-to-end tests.
+
+
+## Phase 1R — Transaction integrity hardening
+
+Production pair generation now locks the parent order while checking and creating pair units, preventing concurrent requests from independently generating the same order's pairs. Pair event updates and batch pair transitions lock the affected pair rows. Shipment creation locks the parent order and pair rows in a stable order while allocating pairs, complementing the database uniqueness constraint on shipment-pair allocation. These locks are effective on PostgreSQL; SQLite tests verify business behavior but do not emulate PostgreSQL row-level locking. Dedicated multi-session PostgreSQL concurrency tests and load tests remain a release gate.
