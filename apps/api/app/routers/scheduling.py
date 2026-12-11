@@ -140,8 +140,8 @@ def create_schedule(payload: ScheduleCreate, db: Session = Depends(get_db), user
     for booking in overlaps:
         boundaries.append((as_utc_naive(booking.starts_at), 1))
         boundaries.append((as_utc_naive(booking.ends_at), -1))
-    boundaries.append((as_utc_naive(payload.starts_at), 1))
-    boundaries.append((as_utc_naive(payload.ends_at), -1))
+    boundaries.append((as_utc_naive(schedule_start_utc), 1))
+    boundaries.append((as_utc_naive(schedule_end_utc), -1))
     active = 0
     peak = 0
     for _, delta in sorted(boundaries, key=lambda point: (point[0], point[1])):
