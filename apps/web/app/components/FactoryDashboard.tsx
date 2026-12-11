@@ -11,7 +11,8 @@ type Order = {
   items: OrderItem[];
 };
 type Pair = { id: string; pair_code: string; size: string; status: string };
-type Stock = { material_id: string; sku: string; name: string; unit: string; available: number; reorder_level: number; low_stock: boolean };\ntype Capacity = { workstation_count: number; operator_count: number; scheduled_blocks: number; unassigned_blocks: number; workstation_utilization_percent: number | null; operator_utilization_percent: number | null; scheduled_workstation_hours: number; workstation_capacity_hours: number; assigned_operator_hours: number; operator_capacity_hours: number; departments: { department: string; workstation_utilization_percent: number | null; operator_utilization_percent: number | null; unassigned_schedule_blocks: number }[] };
+type Stock = { material_id: string; sku: string; name: string; unit: string; available: number; reorder_level: number; low_stock: boolean };
+type Capacity = { workstation_count: number; operator_count: number; scheduled_blocks: number; unassigned_blocks: number; workstation_utilization_percent: number | null; operator_utilization_percent: number | null; scheduled_workstation_hours: number; workstation_capacity_hours: number; assigned_operator_hours: number; operator_capacity_hours: number; departments: { department: string; workstation_utilization_percent: number | null; operator_utilization_percent: number | null; unassigned_schedule_blocks: number }[] };
 type Props = { token: string; orders: Order[] };
 
 const API = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
@@ -20,7 +21,8 @@ const label = (value: string) => value.replaceAll("_", " ");
 
 export default function FactoryDashboard({ token, orders }: Props) {
   const [pairsByOrder, setPairsByOrder] = useState<Record<string, Pair[]>>({});
-  const [stock, setStock] = useState<Stock[]>([]);\n  const [capacity, setCapacity] = useState<Capacity | null>(null);
+  const [stock, setStock] = useState<Stock[]>([]);
+  const [capacity, setCapacity] = useState<Capacity | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
