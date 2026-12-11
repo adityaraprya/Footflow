@@ -158,17 +158,11 @@ def quality_metrics(db: Session = Depends(get_db), user: User = Depends(require_
     inspected = db.scalar(select(func.count(func.distinct(QualityInspection.pair_id)))) or 0
     defects = db.scalar(select(func.count(PairDefect.id))) or 0
     open_defects = db.scalar(select(func.count(PairDefect.id)).where(PairDefect.status == "open")) or 0
-    first_inspections = select(
-        QualityInspection.pair_id.label("pair_id"),
-        func.min(QualityInspection.inspected_at).label("first_at"),
-    ).group_by(QualityInspection.pair_id).subquery()
-    first_passes = db.scalar(
-        select(func.count()).select_from(QualityInspection).join(
-            first_inspections,
-            (QualityInspection.pair_id == first_inspections.c.pair_id) &
-            (QualityInspection.inspected_at == first_inspections.c.first_at),
-        ).where(QualityInspection.outcome == "pass")
-    ) or 0
+    ordered = db.scalars(select(QualityInspection).order_by(QualityInspection.pair_id, QualityInspection.inspected_at, QualityInspection.id)).all()
+    first_outcome = {}
+    for inspection in ordered:
+        first_outcome.setdefault(inspection.pair_id, inspection.outcome)
+    first_passes = sum(1 for value in first_outcome.values() if value == "pass")
     yield_percent = round((first_passes / inspected) * 100, 2) if inspected else 0.0
     return QualityMetricsResponse(
         total_inspections=total, inspected_pairs=inspected, defect_count=defects,
