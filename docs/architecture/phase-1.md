@@ -50,3 +50,17 @@
 - Production stages and configurable routing
 - Batch-level operation recording linked to individual pairs
 - Supervisor scan/update workflow and buyer-facing progress timeline
+
+
+## Phase 1D — Individual pair traceability
+
+Implemented the first production traceability layer:
+
+- Approved order quantities generate one unique `FFP-` pair code per physical pair, using the item's size breakdown.
+- Generation is idempotent when the complete pair set already exists; partial generation is surfaced as a conflict for manual review.
+- Factory staff can append stage/quality events for a pair or record a batch operation linked to its member pairs.
+- QR PNG endpoint encodes only the pair code.
+- Buyer timeline access is scoped through pair → order item → order → buyer, and buyer responses omit internal notes and operator IDs.
+- Packing requires a quality-pass state; dispatch requires packed state.
+
+Initial stages are a shared standard list. Configurable per-product routing, material consumption, rework workflow detail, QC checklists, dispatch documents, and live push updates remain future work. Implementation is committed but not yet locally tested or validated against a running database.
