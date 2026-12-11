@@ -29,7 +29,7 @@ def record_audit(
         pair_id=pair_id,
         before_json=json.dumps(before, sort_keys=True, default=str) if before is not None else None,
         after_json=json.dumps(after, sort_keys=True, default=str) if after is not None else None,
-        request_id=request_id,
+        request_id=request_id[:100] if request_id else None,
     )
     db.add(row)
     return row
