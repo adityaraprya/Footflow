@@ -115,3 +115,12 @@ Camera scanning, detailed QC, inventory consumption, dispatch documentation, and
 The API now includes material and supplier masters, stock receipts, order-level reservations, partial material issues, reservation release, stock-level summaries, low-stock flags and a stock movement history. Inventory is restricted to factory roles. See [API documentation](apps/api/README.md).
 
 **Validation status:** committed as implementation code; database migrations, API integration, concurrency behavior and automated tests have not yet been run or verified.
+
+
+### Phase 1H — Factory inventory workbench
+
+The factory workspace now includes an Inventory tab for admin and factory-staff accounts. It provides material SKU creation, supplier creation, stock receipts, on-hand/reserved/available stock visibility, low-stock warnings, order-level material reservations, partial material issue, and reservation release. The panel consumes the existing role-protected inventory API; buyers do not see the tab.
+
+The order reservation form currently accepts the approved order UUID. Material requirements are entered manually; automatic bills of materials and production-linked consumption are later increments.
+
+**Validation status:** implementation committed; run the Next.js typecheck/build and exercise the API against PostgreSQL before operational use.
