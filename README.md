@@ -92,3 +92,12 @@ Set a unique production JWT secret, enforce HTTPS, configure exact frontend orig
 The API now includes pair-level production records, batch-to-pair association, append-only production event endpoints, buyer-scoped pair timelines, and QR PNG generation. Pair records are generated from approved order size breakdowns. See [API documentation](apps/api/README.md) and [Phase 1 architecture](docs/architecture/phase-1.md).
 
 **Validation status:** code committed; local tests, database migration execution, and end-to-end verification are still pending.
+
+
+### Phase 1E — API-connected web workspace
+
+The Next.js web app now includes a sign-in screen, role-aware workspace, live order list, product catalogue, buyer order submission form with size-breakdown validation, and factory order approval/rejection controls. It reads data from the FastAPI service rather than the former hard-coded dashboard sample metrics.
+
+Configure `apps/web/.env.local` from `.env.example` and set `NEXT_PUBLIC_API_BASE_URL` to the API origin. Configure the API's `CORS_ORIGINS` as a comma-separated allowlist of exact frontend origins. The frontend keeps the access token in in-memory React state; a page reload requires signing in again.
+
+**Validation status:** committed but not yet run through a local Next.js build, lint, API integration test, or browser-based end-to-end test. This is an initial operational UI, not a production-ready release.
