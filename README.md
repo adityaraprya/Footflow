@@ -173,3 +173,8 @@ Carrier API integration, freight calculation, printable delivery challans/invoic
 Added supplier quotation capture with material-level prices, minimum order quantities and lead times; draft purchase orders with quotation validation; admin-only PO approval/rejection; partial/full goods receipt notes; accepted/rejected quantity recording; and supplier performance summaries. Accepted quantities post directly to the existing stock movement ledger using the approved PO unit cost. Rejected quantities remain recorded but do not increase available inventory. Goods cannot be received against draft or rejected purchase orders, and over-receipt is blocked.
 
 Supplier email/RFQ dispatch, multi-currency and tax handling, invoice matching, payments, supplier returns, supplier self-service and automated replenishment remain future work.
+
+
+### Phase 1P — Manufacturing costing and profitability
+
+Added factory-wide estimated labour and overhead assumptions, admin-managed selling prices per order item, order cost-entry ledger for actual labour/overhead/other costs, BOM-based estimated material costs using weighted-average receipt prices, and actual material cost snapshots on new inventory issues. The costing report compares estimated and actual-known costs by order item, calculates revenue and gross margin where selling prices are present, and flags historical unpriced issues rather than silently treating them as zero. Factory roles can review costing reports; only admins can set factory-wide assumptions and selling prices.
