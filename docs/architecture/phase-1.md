@@ -96,3 +96,16 @@ Not yet included: purchase orders, supplier invoice matching, multi-location inv
 The Next.js factory workspace now exposes an Inventory tab to admin and factory-staff roles. The panel supports material SKU and supplier creation, stock receipts, stock-level summaries, low-stock warnings, order reservations, partial issues and reservation release. It calls the Phase 1G inventory API directly and is not rendered for buyer accounts.
 
 The reservation workflow uses an order UUID and manually specified material quantities. BOM-driven planning, purchase orders, invoice matching, physical stocktake, multi-location bins and automatic consumption from pair production events remain future work. The UI has not yet been typechecked, built or browser-tested.
+
+
+## Phase 1I — Automated quality gates
+
+Added API tests using an isolated in-memory SQLite database for:
+
+- Buyer order isolation and buyer denial from factory-only inventory endpoints.
+- Stock receipt, reservation and partial issue calculations.
+- Rejection of reservations exceeding available stock.
+- Pair generation and the QC-pass → packing → dispatch status lifecycle.
+- Rejection of invalid QC stage and packing-before-QC transitions.
+
+GitHub Actions now runs the API test suite and frontend ESLint/Next.js build on pushes and pull requests to `main`. The workflow has not yet been confirmed green. PostgreSQL migration behavior and true concurrent reservation behavior remain unverified; SQLite does not implement PostgreSQL row-level locking.
